@@ -1,35 +1,69 @@
+#include <stdbool.h>
 #include <stdio.h>
 
 void clearScreen(void) {
-    printf("\x1b[2J\x1b[H");
-    fflush(stdout);
+  printf("\x1b[2J\x1b[H");
+  fflush(stdout);
 }
 
 void showHeader(void) {
   printf("\x1b[36m");
-    printf("====================================\n");
-    printf("              BIKERENT              \n");
-    printf("====================================\n");
-    printf("\x1b[0m");
+  printf("====================================\n");
+  printf("              BIKERENT              \n");
+  printf("====================================\n");
+  printf("\x1b[0m");
 }
 
 void showMenu1(void) {
-  int opm1;
+  int opm;
   showHeader();
   printf("\n");
   printf("  1. BTT\n");
   printf("  2. Estrada\n");
-  printf("  2. Electrica\n");
-  printf("  2. Infantil\n");
+  printf("  3. Electrica\n");
+  printf("  4. Infantil\n");
 
   printf("\nEscolha uma opcao: ");
-  scanf("%d", &opm1);
+  scanf("%d", &opm);
+  clearScreen();
+}
+
+void showMenu2(void) {
+  int opm;
+  showHeader();
+
+  int bikeRented = 0;
+  
+  bool hasbikeRented = bikeRented > 0;
+
+  if (hasbikeRented) {
+    printf("\n");
+    printf("  1. nenhuma bike alugada\n");
+
+    printf("\nEscolha uma opcao: ");
+    scanf("%d", &opm);
+  } else {
+    printf("Nenhuma bicicleta alugada.\n");
+    printf("\nPressione Enter para voltar...");
+    fflush(stdout);
+
+    int character = 0;
+
+    // Clear the remaining input
+    while ((character = getchar()) != '\n' && character != EOF)
+      ;
+
+    // Wait for new input
+    if (character == EOF || getchar() == EOF) {
+      return;
+    }
+  }
   clearScreen();
 }
 
 int main(void) {
-    int op = 0;
-  
+  int op = 0;
+
   do {
     printf("\x1b[36m");
     printf("====================================\n");
@@ -46,25 +80,25 @@ int main(void) {
     printf("\nEscolha uma opcao: ");
     scanf("%d", &op);
 
-    switch(op){
-      case 1: 
-       clearScreen();
-       printf("registar aluguer\n");
-       showMenu1();
+    switch (op) {
+    case 1:
+      clearScreen();
+      printf("registar aluguer\n");
+      showMenu1();
       break;
-      case 2: 
-       printf("registar devolucao\n");
+    case 2:
+      clearScreen();
+      printf("registar devolucao\n");
+      showMenu2();
       break;
-      case 3: 
-       printf("consultar bicicletas\n");
+    case 3:
+      printf("consultar bicicletas\n");
       break;
-      case 0: 
-       printf("sair");
+    case 0:
+      printf("sair");
       break;
     }
-} while(op != 0);
+  } while (op != 0);
 
-    return 0;
+  return 0;
 }
-
-
