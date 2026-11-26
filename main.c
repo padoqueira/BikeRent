@@ -1,5 +1,6 @@
 #include <stdbool.h>
 #include <stdio.h>
+#include "bike.h"
 
 void clearScreen(void) {
   printf("\x1b[2J\x1b[H");
@@ -50,8 +51,7 @@ void showMenu2(void) {
     int character = 0;
 
     // Clear the remaining input
-    while ((character = getchar()) != '\n' && character != EOF)
-      ;
+    while ((character = getchar()) != '\n' && character != EOF);
 
     // Wait for new input
     if (character == EOF || getchar() == EOF) {
@@ -59,6 +59,23 @@ void showMenu2(void) {
     }
   }
   clearScreen();
+}
+
+void showMenu3(void) {
+  int currentpages;
+  int totalpages;
+  int totalbikes;
+  int bikesperpage;
+  int command;
+
+  Bike bike = {0};
+
+  
+
+  showHeader();
+
+  printf("\n");
+  printf("  \n");
 }
 
 int main(void) {
