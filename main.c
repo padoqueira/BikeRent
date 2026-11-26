@@ -62,6 +62,7 @@ void showMenu2(void) {
 }
 
 void showMenu3(void) {
+  int opm;
   int currentpages;
   int totalpages;
   int totalbikes;
@@ -70,12 +71,44 @@ void showMenu3(void) {
 
   Bike bike = {0};
 
-  
+  FILE *file = fopen("Bicicletas_instalacao", "r");
+
+  if (file == NULL) {
+    printf("Error opening file.\n");
+    return;
+  }
 
   showHeader();
 
+  int result = fscanf(file, "%d %15s %c",
+      &bike.id,
+      bike.type,
+      &bike.status  
+  );
+
+  if(result == 3){
+    while(result == 3){
+      printf("%d | %s | %c \n",
+        bike.id,
+        bike.type,
+        bike.status
+      );
+
+      result = fscanf(file, "%d %15s %c", 
+        &bike.id, 
+        bike.type, 
+        &bike.status
+      );
+    }
+  } else {
+    printf("Error to reading bike data");
+  }
+
   printf("\n");
-  printf("  \n");
+  
+  printf("\nEscolha uma opcao: ");
+  scanf("%d", &opm);
+  clearScreen();
 }
 
 int main(void) {
@@ -109,7 +142,9 @@ int main(void) {
       showMenu2();
       break;
     case 3:
+      clearScreen();
       printf("consultar bicicletas\n");
+      showMenu3();
       break;
     case 0:
       printf("sair");
