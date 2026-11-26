@@ -1,6 +1,8 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include "bike.h"
+#include <stdlib.h>
+#include "config.h"
 
 void clearScreen(void) {
   printf("\x1b[2J\x1b[H");
@@ -65,9 +67,11 @@ void showMenu3(void) {
   int opm;
   int currentpages;
   int totalpages;
-  int totalbikes;
+  int totalbikes = 0;
   int bikesperpage;
   int command;
+
+
 
   Bike bike = {0};
 
@@ -75,6 +79,13 @@ void showMenu3(void) {
 
   if (file == NULL) {
     printf("Error opening file.\n");
+    return;
+  }
+
+  Bike *bikes = malloc(CAPACIDADE_MAX * sizeof(bike));
+  if (bikes == NULL) {
+    printf("Error allocating memory.\n");
+    fclose(file);
     return;
   }
 
@@ -86,23 +97,29 @@ void showMenu3(void) {
       &bike.status  
   );
 
-  if(result == 3){
-    while(result == 3){
-      printf("%d | %s | %c \n",
-        bike.id,
-        bike.type,
-        bike.status
-      );
+  if(result == 3 && totalbikes < CAPACIDADE_MAX){
+    while(result == 3 && totalbikes < CAPACIDADE_MAX){
+      bikes[totalbikes] = bike;
+      totalbikes++;
 
-      result = fscanf(file, "%d %15s %c", 
-        &bike.id, 
-        bike.type, 
-        &bike.status
-      );
+      if (totalbikes < CAPACIDADE_MAX) {
+        result = fscanf(file, "%d %15s %c", &bike.id, bike.type, &bike.status);
+      }
+    }
+
+    for (int i = 0; i < totalbikes; i++) {
+      printf("%d | %s | %c \n",
+         bikes[i].id,
+         bikes[i].type,
+         bikes[i].status
+          );
     }
   } else {
     printf("Error to reading bike data");
   }
+
+  fclose(file);
+  free(bikes);
 
   printf("\n");
   
