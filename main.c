@@ -1,15 +1,20 @@
+#include <asm-generic/ioctls.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include "bike.h"
 #include <stdlib.h>
 #include "config.h"
 
-void clearScreen(void) {
+//controlo do terminal.
+#include <sys/ioctl.h>
+#include <unistd.h>
+
+static void clear_screen(void) {
   printf("\x1b[2J\x1b[H");
   fflush(stdout);
 }
 
-void showHeader(void) {
+static void show_header(void) {
   printf("\x1b[36m");
   printf("====================================\n");
   printf("              BIKERENT              \n");
@@ -17,9 +22,19 @@ void showHeader(void) {
   printf("\x1b[0m");
 }
 
-void showMenu1(void) {
+static int get_terminal_height(void){
+
+    struct winsize terminal = {0};
+    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &terminal) == 0
+        && terminal.ws_row > 0) {
+        return terminal.ws_row;
+        }
+  return 24;
+}
+
+static void show_menu1(void) {
   int opm;
-  showHeader();
+  show_header();
   printf("\n");
   printf("  1. BTT\n");
   printf("  2. Estrada\n");
@@ -28,15 +43,14 @@ void showMenu1(void) {
 
   printf("\nEscolha uma opcao: ");
   scanf("%d", &opm);
-  clearScreen();
+  clear_screen();
 }
 
-void showMenu2(void) {
+static void show_menu2(void) {
   int opm;
-  showHeader();
+  show_header();
 
   int bikeRented = 0;
-  
   bool hasbikeRented = bikeRented > 0;
 
   if (hasbikeRented) {
@@ -60,10 +74,10 @@ void showMenu2(void) {
       return;
     }
   }
-  clearScreen();
+  clear_screen();
 }
 
-void showMenu3(void) {
+static void show_menu3(void) {
   int opm;
   int currentpages;
   int totalpages;
@@ -71,7 +85,8 @@ void showMenu3(void) {
   int bikesperpage;
   int command;
 
-
+  int terminalHeight = get_terminal_height();
+  const int reservedLines = 12;
 
   Bike bike = {0};
 
@@ -89,12 +104,12 @@ void showMenu3(void) {
     return;
   }
 
-  showHeader();
+  show_header();
 
   int result = fscanf(file, "%d %15s %c",
       &bike.id,
       bike.type,
-      &bike.status  
+      &bike.status
   );
 
   if(result == 3 && totalbikes < CAPACIDADE_MAX){
@@ -105,6 +120,23 @@ void showMenu3(void) {
       if (totalbikes < CAPACIDADE_MAX) {
         result = fscanf(file, "%d %15s %c", &bike.id, bike.type, &bike.status);
       }
+    }
+    bikesperpage = get_terminal_height() - reservedLines ;
+
+    if (bikesperpage <= 0) {
+        printf("Terminal is too short \n");
+        free(bikes);
+        return;
+    }
+
+    totalpages = (totalbikes + bikesperpage - 1) / bikesperpage;
+
+    currentpages = 1;
+    const int startIndex = (currentpages - 1) * bikesperpage;
+    int endIndex = startIndex + bikesperpage;
+
+    if (endIndex > totalbikes) {
+      endIndex = totalbikes;
     }
 
     for (int i = 0; i < totalbikes; i++) {
@@ -122,10 +154,9 @@ void showMenu3(void) {
   free(bikes);
 
   printf("\n");
-  
   printf("\nEscolha uma opcao: ");
   scanf("%d", &opm);
-  clearScreen();
+  clear_screen();
 }
 
 int main(void) {
@@ -149,23 +180,24 @@ int main(void) {
 
     switch (op) {
     case 1:
-      clearScreen();
+      clear_screen();
       printf("registar aluguer\n");
-      showMenu1();
+      show_menu1();
       break;
     case 2:
-      clearScreen();
+      clear_screen();
       printf("registar devolucao\n");
-      showMenu2();
+      show_menu2();
       break;
     case 3:
-      clearScreen();
+      clear_screen();
       printf("consultar bicicletas\n");
-      showMenu3();
+      show_menu3();
       break;
     case 0:
       printf("sair");
       break;
+    default: ;
     }
   } while (op != 0);
 
