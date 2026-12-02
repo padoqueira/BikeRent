@@ -78,14 +78,12 @@ static void show_menu2(void) {
 }
 
 static void show_menu3(void) {
-  int opm;
   int currentpages;
   int totalpages;
   int totalbikes = 0;
   int bikesperpage;
-  int command;
+  char command = '\0';
 
-  int terminalHeight = get_terminal_height();
   const int reservedLines = 12;
 
   Bike bike = {0};
@@ -93,7 +91,7 @@ static void show_menu3(void) {
   FILE *file = fopen("Bicicletas_instalacao", "r");
 
   if (file == NULL) {
-    printf("Error opening file.\n");
+    perror("Error opening file.\n");
     return;
   }
 
@@ -103,8 +101,6 @@ static void show_menu3(void) {
     fclose(file);
     return;
   }
-
-  show_header();
 
   int result = fscanf(file, "%d %15s %c",
       &bike.id,
@@ -121,41 +117,62 @@ static void show_menu3(void) {
         result = fscanf(file, "%d %15s %c", &bike.id, bike.type, &bike.status);
       }
     }
-    bikesperpage = get_terminal_height() - reservedLines ;
-
-    if (bikesperpage <= 0) {
-        printf("Terminal is too short \n");
-        free(bikes);
-        return;
-    }
-
     totalpages = (totalbikes + bikesperpage - 1) / bikesperpage;
-
     currentpages = 1;
-    const int startIndex = (currentpages - 1) * bikesperpage;
-    int endIndex = startIndex + bikesperpage;
 
-    if (endIndex > totalbikes) {
-      endIndex = totalbikes;
-    }
+    do {
+      clear_screen();
+      show_header();
 
-    for (int i = 0; i < totalbikes; i++) {
-      printf("%d | %s | %c \n",
-         bikes[i].id,
-         bikes[i].type,
-         bikes[i].status
-          );
-    }
+      const int terminalHeight = get_terminal_height();
+      bikesperpage = terminalHeight - reservedLines;
+
+      if (bikesperpage <= 0) {
+        printf("Terminal is too short \n");
+        break;
+      }
+      totalpages = (totalbikes + bikesperpage - 1) / bikesperpage;
+
+      if (currentpages > totalpages) {
+        currentpages = totalpages;
+      }
+
+      const int startIndex = (currentpages - 1) * bikesperpage;
+      int endIndex = startIndex + bikesperpage;
+
+      if (endIndex > totalbikes) {
+        endIndex = totalbikes;
+      }
+
+      for (int i = startIndex; i < endIndex; i++) {
+        printf("%d | %s | %c \n",
+           bikes[i].id,
+           bikes[i].type,
+           bikes[i].status
+            );
+      }
+
+      printf("\nPagina %d de %d \n ", currentpages, totalpages);
+
+      printf("\n [A] anterior | [D] Seguinte | [Q] Voltar\n");
+      printf("escolha uma opção: ");
+      if (scanf(" %c", &command) != 1) {
+        break;
+      }
+
+      if ((command == 'd'|| command == 'D') && (currentpages < totalpages)) {
+        currentpages++;
+      } else if ((command == 'a'|| command == 'A') && currentpages > 1) {
+        currentpages--;
+      }
+
+    } while(command != 'Q' && command != 'q');
   } else {
     printf("Error to reading bike data");
   }
 
   fclose(file);
   free(bikes);
-
-  printf("\n");
-  printf("\nEscolha uma opcao: ");
-  scanf("%d", &opm);
   clear_screen();
 }
 
