@@ -4,6 +4,8 @@
 
 #include <stdio.h>
 #include "menus.h"
+
+#include "input.h"
 #include "terminal.h"
 
 //cabeçalho
@@ -25,6 +27,9 @@ void show_menu1(void) {
     printf("  4. Infantil\n");
 
     printf("\nEscolha uma opcao: ");
-    scanf("%d", &opm);
+    if (!read_int(&opm)) {
+        printf("Invalid input.\n");
+        return;
+    }
     clear_screen();
 }
