@@ -1,50 +1,12 @@
-#include <asm-generic/ioctls.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include "bike.h"
 #include <stdlib.h>
 #include "config.h"
+#include "terminal.h"
+#include "menus.h"
 
-//controlo do terminal.
-#include <sys/ioctl.h>
-#include <unistd.h>
 
-static void clear_screen(void) {
-  printf("\x1b[2J\x1b[H");
-  fflush(stdout);
-}
-
-static void show_header(void) {
-  printf("\x1b[36m");
-  printf("====================================\n");
-  printf("              BIKERENT              \n");
-  printf("====================================\n");
-  printf("\x1b[0m");
-}
-
-static int get_terminal_height(void){
-
-    struct winsize terminal = {0};
-    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &terminal) == 0
-        && terminal.ws_row > 0) {
-        return terminal.ws_row;
-        }
-  return 24;
-}
-
-static void show_menu1(void) {
-  int opm;
-  show_header();
-  printf("\n");
-  printf("  1. BTT\n");
-  printf("  2. Estrada\n");
-  printf("  3. Electrica\n");
-  printf("  4. Infantil\n");
-
-  printf("\nEscolha uma opcao: ");
-  scanf("%d", &opm);
-  clear_screen();
-}
 
 static void show_menu2(void) {
   int opm;
@@ -117,7 +79,6 @@ static void show_menu3(void) {
         result = fscanf(file, "%d %15s %c", &bike.id, bike.type, &bike.status);
       }
     }
-    totalpages = (totalbikes + bikesperpage - 1) / bikesperpage;
     currentpages = 1;
 
     do {
