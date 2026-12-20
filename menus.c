@@ -77,10 +77,15 @@ void show_menu1(void) {
     printf("  2. Estrada\n");
     printf("  3. Electrica\n");
     printf("  4. Infantil\n");
+    printf("  0. Voltar\n");
 
     printf("\nEscolha uma opcao: ");
     if (!read_int(&opm)) {
         printf("Invalid input.\n");
+        return;
+    }
+    if (opm == 0) {
+        clear_screen();
         return;
     }
     clear_screen();
