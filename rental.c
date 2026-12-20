@@ -1,0 +1,188 @@
+#include "rental.h"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "config.h"
+
+// Formata um timestamp para texto legivel (ou "-" se ainda nao definido)
+void format_rental_time(time_t timestamp, char *buffer, size_t size) {
+    // Validar parametros de entrada
+    if (buffer == NULL || size == 0) {
+        return;
+    }
+
+    // Sem data definida (ex.: aluguer ainda em curso)
+    if (timestamp == 0) {
+        strncpy(buffer, "-", size - 1);
+        buffer[size - 1] = '\0';
+        return;
+    }
+
+    struct tm *tm_info = localtime(&timestamp);
+    // Converter para hora local quando possivel
+    if (tm_info != NULL) {
+        strftime(buffer, size, "%d/%m/%Y %H:%M:%S", tm_info);
+    } else {
+        strncpy(buffer, "-", size - 1);
+        buffer[size - 1] = '\0';
+    }
+}
+
+// Escreve a listagem completa de alugueres no stream indicado (ecra ou ficheiro)
+void write_rentals_list(FILE *stream, const Rental *rentals, int total_rentals) {
+    // Validar parametros recebidos
+    if (stream == NULL || rentals == NULL) {
+        return;
+    }
+
+    // Informar caso ainda nao existam alugueres registados
+    if (total_rentals <= 0) {
+        fprintf(stream, "Nenhum aluguer registado.\n");
+        return;
+    }
+
+    fprintf(stream, "%-4s | %-6s | %-10s | %-6s | %-19s | %-19s | %s\n",
+            "ID", "Bike", "Tipo", "Estado", "Inicio", "Fim", "Preco");
+
+    // Percorrer e imprimir todos os alugueres registados
+    for (int i = 0; i < total_rentals; i++) {
+        char start_buf[32] = "";
+        char end_buf[32] = "";
+
+        format_rental_time(rentals[i].start_time, start_buf, sizeof(start_buf));
+        format_rental_time(rentals[i].end_time, end_buf, sizeof(end_buf));
+
+        fprintf(stream, "%-4d | %-6d | %-10s | %-6c | %-19s | %-19s | %.2f\n",
+                rentals[i].id,
+                rentals[i].bike_id,
+                rentals[i].bike_type,
+                rentals[i].status,
+                start_buf,
+                end_buf,
+                rentals[i].price);
+    }
+}
+
+// Aceita apenas letras, numeros, '-', '_' e '.' no nome do ficheiro
+static int is_valid_filename(const char *filename) {
+    if (filename == NULL || filename[0] == '\0') {
+        return 0;
+    }
+
+    for (int i = 0; filename[i] != '\0'; i++) {
+        const unsigned char c = (unsigned char)filename[i];
+        if (!isalnum(c) && c != '-' && c != '_' && c != '.') {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+// Exporta todos os alugueres para um ficheiro TXT dentro da pasta output
+int export_rentals_txt(const Rental *rentals, int total_rentals,
+                       const char *filename, char *out_path, size_t out_path_size) {
+    char final_path[MAX_PATH_LEN] = "";
+    const char *extension = ".txt";
+    size_t name_len = 0;
+    size_t ext_len = strlen(extension);
+    int has_txt = 0;
+    int written = 0;
+    FILE *file = NULL;
+
+    // Validar parametros e nome de ficheiro
+    if (rentals == NULL || !is_valid_filename(filename)) {
+        return -1;
+    }
+
+    name_len = strlen(filename);
+    // Verificar se o nome ja termina com ".txt"
+    if (name_len >= ext_len && strcmp(filename + name_len - ext_len, extension) == 0) {
+        has_txt = 1;
+    }
+
+    // Montar o caminho completo dentro de OUTPUT_DIR
+    if (has_txt) {
+        written = snprintf(final_path, sizeof(final_path), "%s/%s", OUTPUT_DIR, filename);
+    } else {
+        written = snprintf(final_path, sizeof(final_path), "%s/%s%s", OUTPUT_DIR, filename, extension);
+    }
+
+    // Validar que o caminho coube no buffer
+    if (written < 0 || (size_t)written >= sizeof(final_path)) {
+        return -1;
+    }
+
+    file = fopen(final_path, "w");
+    // Validar abertura do ficheiro para escrita
+    if (file == NULL) {
+        return 0;
+    }
+
+    write_rentals_list(file, rentals, total_rentals);
+
+    // Verificar falha ao fechar o ficheiro
+    if (fclose(file) != 0) {
+        return 0;
+    }
+
+    // Devolver caminho final gerado quando solicitado
+    if (out_path != NULL && out_path_size > 0) {
+        strncpy(out_path, final_path, out_path_size - 1);
+        out_path[out_path_size - 1] = '\0';
+    }
+
+    return 1;
+}
+
+int create_rental(Bike *bikes, int total_bikes,
+                  Rental *rentals, int *total_rentals, int max_rentals,
+                  const char *type, Rental *out_rental) {
+    int bike_index = -1;
+
+    // Validar parametros recebidos
+    if (bikes == NULL || rentals == NULL || total_rentals == NULL || type == NULL) {
+        return -1;
+    }
+
+    // Garantir espaco para novo registo de aluguer
+    if (*total_rentals >= max_rentals) {
+        return -1;
+    }
+
+    // Procurar a primeira bicicleta disponivel do tipo escolhido
+    for (int i = 0; i < total_bikes; i++) {
+        if (bikes[i].status == 'D' && strcmp(bikes[i].type, type) == 0) {
+            bike_index = i;
+            break;
+        }
+    }
+
+    // Sem disponibilidade: manter os dados inalterados
+    if (bike_index == -1) {
+        return 0;
+    }
+
+    
+    bikes[bike_index].status = 'A';
+
+    Rental new_rental = {0};
+    new_rental.id = (*total_rentals) + 1;
+    new_rental.bike_id = bikes[bike_index].id;
+    strncpy(new_rental.bike_type, bikes[bike_index].type, sizeof(new_rental.bike_type) - 1);
+    new_rental.start_time = time(NULL);
+    new_rental.end_time = 0;
+    new_rental.status = 'A';
+    new_rental.price = 0.0;
+
+    rentals[*total_rentals] = new_rental;
+    (*total_rentals)++;
+
+    if (out_rental != NULL) {
+        *out_rental = new_rental;
+    }
+
+    return 1;
+}

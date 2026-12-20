@@ -2,7 +2,11 @@
 #define CONFIG_H
 
 #define CAPACIDADE_MAX 100
+#define MAX_RENTALS 1000
 #define BIKES_FILE "Bicicletas_instalacao"
+#define OUTPUT_DIR "output"
+#define MAX_FILENAME_LEN 128
+#define MAX_PATH_LEN 256
 #define RESERVED_LINES 12
 
 #endif

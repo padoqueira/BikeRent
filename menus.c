@@ -11,6 +11,7 @@
 #include "bike.h"
 #include "config.h"
 #include "input.h"
+#include "rental.h"
 #include "terminal.h"
 
 // cabeçalho
@@ -24,6 +25,21 @@ void show_header(void) {
 
 void run_main_menu(void) {
     int op = 0;
+    int total_bikes = 0;
+    int total_rentals = 0;
+
+    // Alocar frota e historico de alugueres em memoria dinamica
+    Bike *bikes = malloc(CAPACIDADE_MAX * sizeof(Bike));
+    Rental *rentals = malloc(MAX_RENTALS * sizeof(Rental));
+
+    if (bikes == NULL || rentals == NULL) {
+        free(bikes);
+        free(rentals);
+        printf("Erro ao alocar memoria.\n");
+        return;
+    }
+
+    total_bikes = load_bikes(BIKES_FILE, bikes, CAPACIDADE_MAX);
 
     do {
         show_header();
@@ -32,6 +48,7 @@ void run_main_menu(void) {
         printf("  1. Registar aluguer\n");
         printf("  2. Registar devolucao\n");
         printf("  3. Consultar bicicletas\n");
+        printf("  4. Listar alugueres\n");
         printf("  0. Sair\n");
 
         printf("\nEscolha uma opcao: ");
@@ -48,7 +65,7 @@ void run_main_menu(void) {
         switch (op) {
         case 1:
             clear_screen();
-            show_menu1();
+            show_menu1(bikes, total_bikes, rentals, &total_rentals, MAX_RENTALS);
             break;
         case 2:
             clear_screen();
@@ -56,7 +73,11 @@ void run_main_menu(void) {
             break;
         case 3:
             clear_screen();
-            show_menu3();
+            show_menu3(bikes, total_bikes);
+            break;
+        case 4:
+            clear_screen();
+            show_menu4(rentals, total_rentals);
             break;
         case 0:
             printf("sair\n");
@@ -67,10 +88,18 @@ void run_main_menu(void) {
             break;
         }
     } while (op != 0);
+
+    free(bikes);
+    free(rentals);
 }
 
-void show_menu1(void) {
-    int opm;
+void show_menu1(Bike *bikes, int total_bikes,
+                Rental *rentals, int *total_rentals, int max_rentals) {
+    int opm = 0;
+    const char *selected_type = NULL;
+    Rental created = {0};
+    int result = 0;
+
     show_header();
     printf("\n");
     printf("  1. BTT\n");
@@ -81,13 +110,59 @@ void show_menu1(void) {
 
     printf("\nEscolha uma opcao: ");
     if (!read_int(&opm)) {
-        printf("Invalid input.\n");
+        clear_screen();
+        printf("Opcao invalida.\n\n");
         return;
     }
-    if (opm == 0) {
+
+    // Selecionar o tipo de bicicleta conforme a opcao do menu
+    switch (opm) {
+    case 1:
+        selected_type = "BTT";
+        break;
+    case 2:
+        selected_type = "ESTRADA";
+        break;
+    case 3:
+        selected_type = "ELETRICA";
+        break;
+    case 4:
+        selected_type = "INFANTIL";
+        break;
+    case 0:
         clear_screen();
         return;
+    default:
+        clear_screen();
+        printf("Opcao invalida.\n\n");
+        return;
     }
+
+    clear_screen();
+    show_header();
+
+    result = create_rental(bikes, total_bikes, rentals, total_rentals, max_rentals,
+                           selected_type, &created);
+
+    // Apresentar talao ou mensagem de erro/indisponibilidade
+    if (result == 1) {
+        char time_buf[32] = "";
+        format_rental_time(created.start_time, time_buf, sizeof(time_buf));
+
+        printf("\n--- TALAO DE ALUGUER ---\n");
+        printf("Numero do aluguer: %d\n", created.id);
+        printf("Bicicleta:         #%d (%s)\n", created.bike_id, created.bike_type);
+        printf("Data/hora inicio:  %s\n", time_buf);
+        printf("------------------------\n");
+    } else if (result == 0) {
+        printf("\nNenhuma bicicleta do tipo %s disponivel.\n", selected_type);
+    } else {
+        printf("\nNao foi possivel registar o aluguer (limite atingido).\n");
+    }
+
+    printf("\nPressione Enter para voltar...");
+    fflush(stdout);
+    wait_for_enter();
     clear_screen();
 }
 
@@ -174,17 +249,9 @@ static void show_bikes_paginated(const Bike *bikes, int totalbikes) {
     } while (command != 'Q' && command != 'q');
 }
 
-void show_menu3(void) {
-    Bike *bikes = malloc(CAPACIDADE_MAX * sizeof(Bike));
-    if (bikes == NULL) {
-        printf("Error allocating memory.\n");
-        return;
-    }
-
-    const int totalbikes = load_bikes(BIKES_FILE, bikes, CAPACIDADE_MAX);
-
-    if (totalbikes > 0) {
-        show_bikes_paginated(bikes, totalbikes);
+void show_menu3(const Bike *bikes, int total_bikes) {
+    if (bikes != NULL && total_bikes > 0) {
+        show_bikes_paginated(bikes, total_bikes);
     } else {
         printf("Error reading bike data.\n");
         printf("\nPressione Enter para voltar...");
@@ -192,6 +259,66 @@ void show_menu3(void) {
         wait_for_enter();
     }
 
-    free(bikes);
+    clear_screen();
+}
+
+void show_menu4(const Rental *rentals, int total_rentals) {
+    char command = '\0';
+
+    // Manter a listagem aberta ate o utilizador escolher voltar
+    do {
+        clear_screen();
+        show_header();
+        printf("\n");
+
+        write_rentals_list(stdout, rentals, total_rentals);
+
+        // Sem alugueres: apenas aguardar Enter para voltar
+        if (total_rentals <= 0) {
+            printf("\nPressione Enter para voltar...");
+            fflush(stdout);
+            wait_for_enter();
+            break;
+        }
+
+        printf("\n [E] Exportar para TXT | [Q] Voltar\n");
+        printf("Escolha uma opcao: ");
+
+        // Ler comando de navegacao da listagem
+        if (!read_char(&command)) {
+            if (feof(stdin)) {
+                break;
+            }
+            continue;
+        }
+
+        // Exportar listagem completa para ficheiro TXT em OUTPUT_DIR
+        if (command == 'e' || command == 'E') {
+            char filename[MAX_FILENAME_LEN] = "";
+            char saved_path[MAX_PATH_LEN] = "";
+            int export_result = 0;
+
+            printf("\nNome do ficheiro TXT (sera guardado em %s/): ", OUTPUT_DIR);
+            if (!read_string(filename, sizeof(filename))) {
+                printf("Nome de ficheiro invalido.\n");
+            } else {
+                export_result = export_rentals_txt(rentals, total_rentals, filename,
+                                                   saved_path, sizeof(saved_path));
+                // Apresentar resultado da exportacao
+                if (export_result == 1) {
+                    printf("Listagem guardada em: %s\n", saved_path);
+                } else if (export_result == -1) {
+                    printf("Nome de ficheiro invalido (use letras, numeros, '-', '_' ou '.').\n");
+                } else {
+                    printf("Erro ao gravar ficheiro em %s/.\n", OUTPUT_DIR);
+                }
+            }
+
+            printf("\nPressione Enter para continuar...");
+            fflush(stdout);
+            wait_for_enter();
+        }
+    } while (command != 'q' && command != 'Q');
+
     clear_screen();
 }

@@ -3,7 +3,7 @@ CFLAGS := -Wall -Wextra -std=c11
 
 BUILD_DIR := compiled
 TARGET := $(BUILD_DIR)/main
-SRCS := main.c bike.c input.c menus.c terminal.c
+SRCS := main.c bike.c input.c menus.c terminal.c rental.c
 OBJS := $(addprefix $(BUILD_DIR)/,$(SRCS:.c=.o))
 DEPS := $(OBJS:.o=.d)
 

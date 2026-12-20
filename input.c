@@ -91,6 +91,43 @@ bool read_char(char *value) {
     return true;
 }
 
+bool read_string(char *buffer, size_t size) {
+    // Validar parametros de entrada
+    if (buffer == NULL || size < 2 || fgets(buffer, (int)size, stdin) == NULL) {
+        return false;
+    }
+
+    // Rejeitar entrada que exceda o tamanho do buffer
+    if (strchr(buffer, '\n') == NULL && !feof(stdin)) {
+        clear_input_buffer();
+        return false;
+    }
+
+    // Remover espacos e quebras de linha no final
+    size_t len = strlen(buffer);
+    while (len > 0 && isspace((unsigned char)buffer[len - 1])) {
+        buffer[--len] = '\0';
+    }
+
+    // Avancar espacos iniciais
+    size_t start = 0;
+    while (isspace((unsigned char)buffer[start])) {
+        start++;
+    }
+
+    // Rejeitar string vazia apos limpeza
+    if (buffer[start] == '\0') {
+        return false;
+    }
+
+    // Mover o conteudo para o inicio do buffer quando houver espacos iniciais
+    if (start > 0) {
+        memmove(buffer, buffer + start, strlen(buffer + start) + 1);
+    }
+
+    return true;
+}
+
 void wait_for_enter(void) {
     clear_input_buffer();
 }
