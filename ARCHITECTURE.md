@@ -6,6 +6,71 @@ Referência verificada em 20/12/2026 · [main em 6f70fe0f](https://gitlab.com/Sr
 
 As secções 1 a 3 descrevem a versão publicada. As restantes propõem um acordo de trabalho para a equipa. Os nomes de módulos futuros são sugestões. O enunciado orienta os requisitos e os ficheiros da revisão em uso mostram o que já existe.
 
+## Estado dos 17 requisitos
+
+Enunciado de Algoritmos e Programação 2026/27, páginas 1–4. Avaliação da versão indicada acima. A branch `modularização` está numa revisão anterior. Alterações locais dos colegas ficam fora desta contagem.
+
+**🟢 1 completo · 🟡 3 parciais · 🔴 13 por implementar.** As cores indicam cobertura funcional. Não representam a classificação da docente. Amarelo inclui menus ainda sem lógica de negócio.
+
+| Nº | Estado | Requisito | Evidência e condição para concluir |
+|---|---|---|---|
+| 1 | 🟡 | Instalar a frota | `load_bikes` lê o texto apenas na opção 3. Carregar uma vez na instalação e detetar excesso de capacidade sem truncar silenciosamente. |
+| 2 | 🔴 | Instalar o tarifário | Existe o ficheiro. Falta ignorar o cabeçalho, validar e guardar os dois preços de cada um dos quatro tipos. |
+| 3 | 🔴 | Retomar sessão | Distinguir instalação de arranque normal. Reabrir os binários e verificar que o histórico e os estados sobrevivem ao reinício. |
+| 4 | 🔴 | Contadores no menu | Mostrar D, A e M em cada retorno ao menu. A soma deve corresponder à frota carregada. |
+| 5 | 🟡 | Levantamento | A opção 1 lê o tipo. Validar, atribuir automaticamente uma bicicleta disponível desse tipo, passar D → A e emitir talão com número do aluguer, bicicleta e data/hora inicial. Sem disponibilidade, manter os dados. |
+| 6 | 🟡 | Devolução | A opção 2 usa um contador fixo a zero. Localizar o aluguer ativo, calcular o preço, fechar o registo, passar A → D e emitir talão final. Impedir dupla cobrança. |
+| 7 | 🔴 | Consulta por número | Procurar pelo número do aluguer, incluindo ativos e terminados. Testar número inexistente. |
+| 8 | 🔴 | Cancelamento | Anular um levantamento feito por engano e repor A → D. Não contar o cancelamento como devolução paga. |
+| 9 | 🔴 | Manutenção | Registar avaria (a), revisão periódica (r) ou outro (o). Permitir D → M → D e proteger bicicletas alugadas. |
+| 10 | 🟢 | Frota paginada | Opção 3 verificada com os 100 registos, tipo e estado, em 9 páginas. A e D navegam e Q regressa. Repetir após a integração da frota partilhada. |
+| 11 | 🔴 | Alugueres por dia | Pedir uma data válida e listar os alugueres desse dia. Testar também um dia vazio. |
+| 12 | 🔴 | Alugueres em curso | Listar os levantamentos ainda por devolver. Após devolução ou cancelamento, retirar da lista. |
+| 13 | 🔴 | Faturação entre datas | Somar os valores faturados no intervalo. Testar limites, datas invertidas e intervalos sem pagamentos. |
+| 14 | 🔴 | Tipo mais alugado | Contar por tipo no intervalo pedido. Definir o comportamento em caso de empate ou ausência de dados. |
+| 15 | 🔴 | Duração média | Usar minutos reais dos alugueres terminados, no total e por tipo. Tratar grupos vazios sem dividir por zero. |
+| 16 | 🔴 | Exportar listagens | Permitir escolher o nome do TXT em todas as listagens, incluindo a frota. Exportar o resultado completo, mesmo com várias páginas. |
+| 17 | 🔴 | Gravar em binário | Guardar todos os dados a pedido e ao sair. Testar falhas de escrita e reabertura pelo requisito 3. |
+
+### Decisões antes de integrar
+
+**Capacidade.** O ficheiro contém 100 bicicletas e `config.h` fixa 100. O enunciado só permite 30 a 70. Confirmar com a docente qual a amostra a usar e como tratar o excesso. Preservar o original. Para testar, usar uma cópia dentro do limite e outra com uma bicicleta a mais.
+
+**Histórico inicial.** Há 26 bicicletas A sem número de aluguer nem hora de levantamento no texto. Confirmar como tratar estas devoluções. Inventar horas alteraria a faturação e as médias. Os 16 registos M também não indicam o motivo.
+
+**Personalização 🔴** — calcular NN pela média dos números de aluno arredondada à unidade, seguida de resto por 100. Registar NN e resultados no TXT do grupo e no relatório. Centralizar as constantes em `config.h`.
+
+| Constante | Cálculo |
+|---|---|
+| `CAPACIDADE_MAX` | `30 + (NN % 5) * 10` |
+| `LIMIAR_DIARIO` | `6 + (NN % 3)` horas |
+| `DESCONTO_LONGA_DURACAO` | `5 + (NN % 4) * 5` por cento |
+
+### Preço e testes de fronteira
+
+Arredondar a duração por excesso para obter H em horas. Abaixo do limiar, multiplicar H pelo preço horário e aplicar o desconto apenas se H ≥ 4. A partir do limiar, multiplicar o preço diário pelo número de dias, arredondando H/24 por excesso. Não aplicar o desconto horário à diária.
+
+| Duração BTT | Resultado esperado com o tarifário do repositório |
+|---|---|
+| 1 h 05 | 2,00 € |
+| 3 h e 3 h 01 | 3,00 € e 4,00 € com o desconto do grupo, respetivamente |
+| Exatamente o limiar e 24 h | 6,00 € em ambos os casos |
+| 24 h 01 | 12,00 € |
+
+### Como ligar os módulos futuros
+
+1. **Sessão e dados** — carregar frota e tarifas na instalação ou restaurar o estado guardado. Partilhar a mesma sessão com os menus. Definir em conjunto o formato dos binários antes de implementar leitura e escrita.
+2. **Operações** — manter um registo por aluguer com número, ID da bicicleta, tipo, início, fim, situação e valor cobrado. Uma única operação deve atualizar o registo e a bicicleta. Manter o motivo de manutenção associado à bicicleta.
+3. **Consultas** — ler o histórico sem o modificar. Combinar a data de referência de cada filtro e os limites dos intervalos. Reutilizar os mesmos resultados no ecrã e no TXT.
+4. **Verificação** — levantar, consultar, guardar, reiniciar, devolver e confirmar o talão, os contadores, a faturação e a média. Repetir com cancelamento e manutenção. Ao mudar uma cor, anotar a revisão e o teste efetuado.
+
+### Normas e entrega
+
+- 🟢 Divisão em módulos C11, compilação com avisos ativos e memória dinâmica na consulta da frota.
+- 🟡 Rever inicialização na declaração, validação de parâmetros e entradas, constantes, repetição, estado global e comentários antes de seleções, ciclos e operações não óbvias. Documentar os valores válidos dos campos.
+- **A confirmar com o grupo** — relatório PDF até 10 páginas da introdução à conclusão, com funcionalidades realizadas e em falta. Vídeo até 3 minutos. Juntar identificação TXT, fontes, listagens TXT e binários de utilização num único `GRNN.zip` conforme o nome do grupo. Um elemento submete no Moodle. Todos participam na defesa individual.
+- O enunciado admite IA para apoio à aprendizagem e exclui a geração direta da solução. Usar o guia para rever decisões e preparar a explicação de cada função.
+
 ## 1. O que funciona hoje
 
 O BikeRent é uma aplicação de terminal. `main.c` chama `run_main_menu()`, que apresenta o cabeçalho, lê um inteiro e encaminha a escolha. Depois de cada operação, o controlo volta ao menu principal.
@@ -180,6 +245,6 @@ Esperar rejeição de `abc`, abertura da consulta, avanço se houver mais págin
 
 Cola o texto abaixo no início da tarefa e preenche os campos. Se a IA não tiver acesso ao repositório, fornece este documento, os cabeçalhos e os ficheiros relevantes da mesma revisão.
 
-> Lê ARCHITECTURE.md e verifica a branch, o estado local, os cabeçalhos, as implementações e os locais de chamada antes de editar. A minha tarefa é [objetivo]. Posso alterar [ficheiros e funções]. O colega está a trabalhar em [âmbito reservado]. Começa por indicar o que já existe e o que vais reutilizar. Distingue propostas deste guia de código já implementado. Se precisares de mudar uma interface partilhada, mover ficheiros ou duplicar uma função, explica a incompatibilidade e pede uma decisão antes dessa parte. Preserva as alterações locais dos colegas. Limita o diff à tarefa. Compila, testa os casos relevantes e resume os ficheiros alterados, os resultados e o que ficou por verificar.
+> Lê ARCHITECTURE.md e os ficheiros da revisão em estudo. A minha tarefa é [objetivo]. O colega trabalha em [âmbito]. Explica o fluxo atual, identifica conflitos e sugere testes. Revê o código que escrevi e ajuda-me a compreender os erros sem gerar a solução.
 
 **Critério de conclusão** — o colega consegue explicar a alteração, compilar a partir da base combinada e reproduzir o teste sem depender de ficheiros privados ou alterações locais de outra pessoa.
