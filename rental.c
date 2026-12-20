@@ -265,6 +265,66 @@ int return_rental(Bike *bikes, int total_bikes,
     return 1;
 }
 
+// Procura um aluguer pelo seu numero (inclui ativos, terminados e cancelados)
+const Rental *find_rental_by_id(const Rental *rentals, int total_rentals, int rental_id) {
+    // Validar parametros de entrada
+    if (rentals == NULL || total_rentals <= 0 || rental_id <= 0) {
+        return NULL;
+    }
+
+    // Percorrer o historico de alugueres ate encontrar o ID
+    for (int i = 0; i < total_rentals; i++) {
+        if (rentals[i].id == rental_id) {
+            return &rentals[i];
+        }
+    }
+
+    return NULL;
+}
+
+// Cancela um aluguer ativo, repoe a bicicleta como disponivel e nao cobra valor
+int cancel_rental(Bike *bikes, int total_bikes,
+                  Rental *rentals, int total_rentals,
+                  int rental_id, Rental *out_rental) {
+    int rental_index = -1;
+
+    // Validar parametros recebidos
+    if (bikes == NULL || rentals == NULL || rental_id <= 0) {
+        return -1;
+    }
+
+    // Procurar aluguer ativo com o ID indicado
+    for (int i = 0; i < total_rentals; i++) {
+        if (rentals[i].id == rental_id && rentals[i].status == 'A') {
+            rental_index = i;
+            break;
+        }
+    }
+
+    // Aluguer inexistente ou ja terminado/cancelado
+    if (rental_index == -1) {
+        return 0;
+    }
+
+    rentals[rental_index].status = 'C';
+    rentals[rental_index].end_time = time(NULL);
+    rentals[rental_index].price = 0.0;
+
+    // Repor a bicicleta correspondente como disponivel (A -> D)
+    for (int i = 0; i < total_bikes; i++) {
+        if (bikes[i].id == rentals[rental_index].bike_id) {
+            bikes[i].status = 'D';
+            break;
+        }
+    }
+
+    if (out_rental != NULL) {
+        *out_rental = rentals[rental_index];
+    }
+
+    return 1;
+}
+
 int create_rental(Bike *bikes, int total_bikes,
                   Rental *rentals, int *total_rentals, int max_rentals,
                   const char *type, Rental *out_rental) {

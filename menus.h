@@ -17,5 +17,7 @@ void show_menu2(Bike *bikes, int total_bikes,
                 const Tariff *tariffs, int total_tariffs);
 void show_menu3(const Bike *bikes, int total_bikes);
 void show_menu4(const Rental *rentals, int total_rentals);
+void show_menu5(const Rental *rentals, int total_rentals);
+void show_menu6(Bike *bikes, int total_bikes, Rental *rentals, int total_rentals);
 
 #endif //BIKERENT_MENUS_H

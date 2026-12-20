@@ -31,6 +31,10 @@ int return_rental(Bike *bikes, int total_bikes,
                   Rental *rentals, int total_rentals,
                   const Tariff *tariffs, int total_tariffs,
                   int rental_id, Rental *out_rental);
+const Rental *find_rental_by_id(const Rental *rentals, int total_rentals, int rental_id);
+int cancel_rental(Bike *bikes, int total_bikes,
+                  Rental *rentals, int total_rentals,
+                  int rental_id, Rental *out_rental);
 void format_rental_time(time_t timestamp, char *buffer, size_t size);
 void write_rentals_list(FILE *stream, const Rental *rentals, int total_rentals);
 int export_rentals_txt(const Rental *rentals, int total_rentals,

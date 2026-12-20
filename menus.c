@@ -53,6 +53,8 @@ void run_main_menu(void) {
         printf("  2. Registar devolucao\n");
         printf("  3. Consultar bicicletas\n");
         printf("  4. Listar alugueres\n");
+        printf("  5. Consultar aluguer por numero\n");
+        printf("  6. Cancelar aluguer\n");
         printf("  0. Sair\n");
 
         printf("\nEscolha uma opcao: ");
@@ -82,6 +84,14 @@ void run_main_menu(void) {
         case 4:
             clear_screen();
             show_menu4(rentals, total_rentals);
+            break;
+        case 5:
+            clear_screen();
+            show_menu5(rentals, total_rentals);
+            break;
+        case 6:
+            clear_screen();
+            show_menu6(bikes, total_bikes, rentals, total_rentals);
             break;
         case 0:
             printf("sair\n");
@@ -380,5 +390,124 @@ void show_menu4(const Rental *rentals, int total_rentals) {
         }
     } while (command != 'q' && command != 'Q');
 
+    clear_screen();
+}
+
+void show_menu5(const Rental *rentals, int total_rentals) {
+    int rental_id = 0;
+    const Rental *found = NULL;
+
+    show_header();
+    printf("\nNumero do aluguer a consultar (0 para voltar): ");
+
+    // Validar entrada do numero de aluguer
+    if (!read_int(&rental_id) || rental_id < 0) {
+        printf("Opcao invalida.\n");
+        printf("\nPressione Enter para voltar...");
+        fflush(stdout);
+        wait_for_enter();
+        clear_screen();
+        return;
+    }
+
+    if (rental_id == 0) {
+        clear_screen();
+        return;
+    }
+
+    found = find_rental_by_id(rentals, total_rentals, rental_id);
+    clear_screen();
+    show_header();
+
+    // Apresentar os dados do aluguer ou mensagem de nao encontrado
+    if (found != NULL) {
+        char start_buf[32] = "";
+        char end_buf[32] = "";
+        format_rental_time(found->start_time, start_buf, sizeof(start_buf));
+        format_rental_time(found->end_time, end_buf, sizeof(end_buf));
+
+        printf("\n--- CONSULTA DE ALUGUER ---\n");
+        printf("Numero do aluguer: %d\n", found->id);
+        printf("Bicicleta:         #%d (%s)\n", found->bike_id, found->bike_type);
+        printf("Estado:            %c\n", found->status);
+        printf("Data/hora inicio:  %s\n", start_buf);
+        printf("Data/hora fim:     %s\n", end_buf);
+        printf("Valor:             %.2f EUR\n", found->price);
+        printf("---------------------------\n");
+    } else {
+        printf("\nAluguer #%d nao encontrado.\n", rental_id);
+    }
+
+    printf("\nPressione Enter para voltar...");
+    fflush(stdout);
+    wait_for_enter();
+    clear_screen();
+}
+
+void show_menu6(Bike *bikes, int total_bikes, Rental *rentals, int total_rentals) {
+    int active_count = 0;
+    int rental_id = 0;
+    Rental cancelled = {0};
+    int result = 0;
+
+    show_header();
+    printf("\n");
+
+    // Percorrer e listar apenas os alugueres ainda ativos
+    for (int i = 0; i < total_rentals; i++) {
+        if (rentals[i].status == 'A') {
+            char start_buf[32] = "";
+            format_rental_time(rentals[i].start_time, start_buf, sizeof(start_buf));
+            printf("  Aluguer #%d | Bike #%d (%s) | Inicio: %s\n",
+                   rentals[i].id,
+                   rentals[i].bike_id,
+                   rentals[i].bike_type,
+                   start_buf);
+            active_count++;
+        }
+    }
+
+    // Informar caso nao exista nenhum aluguer ativo para cancelar
+    if (active_count == 0) {
+        printf("Nenhum aluguer ativo para cancelar.\n");
+        printf("\nPressione Enter para voltar...");
+        fflush(stdout);
+        wait_for_enter();
+        clear_screen();
+        return;
+    }
+
+    printf("\nNumero do aluguer a cancelar (0 para voltar): ");
+    if (!read_int(&rental_id) || rental_id < 0) {
+        printf("Opcao invalida.\n");
+        printf("\nPressione Enter para voltar...");
+        fflush(stdout);
+        wait_for_enter();
+        clear_screen();
+        return;
+    }
+
+    if (rental_id == 0) {
+        clear_screen();
+        return;
+    }
+
+    result = cancel_rental(bikes, total_bikes, rentals, total_rentals, rental_id, &cancelled);
+    clear_screen();
+    show_header();
+
+    // Apresentar confirmacao do cancelamento ou mensagem de erro
+    if (result == 1) {
+        printf("\nAluguer #%d cancelado com sucesso.\n", cancelled.id);
+        printf("Bicicleta #%d (%s) reposta como disponivel (D).\n",
+               cancelled.bike_id, cancelled.bike_type);
+        printf("Valor cobrado: 0.00 EUR\n");
+    } else {
+        printf("\nAluguer #%d nao encontrado ou nao esta ativo.\n", rental_id);
+    }
+
+    printf("\nPressione Enter para voltar...");
+    fflush(stdout);
+    wait_for_enter();
     clear_screen();
 }
