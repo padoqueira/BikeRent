@@ -2,9 +2,10 @@
 // Created by srpadouwu on 12/3/26.
 //
 
-#include <stdio.h>
 #include "menus.h"
 
+#include <stdbool.h>
+#include <stdio.h>
 #include <stdlib.h>
 
 #include "bike.h"
@@ -12,13 +13,60 @@
 #include "input.h"
 #include "terminal.h"
 
-//cabeçalho
+// cabeçalho
 void show_header(void) {
     printf("\x1b[36m");
     printf("====================================\n");
     printf("              BIKERENT              \n");
     printf("====================================\n");
     printf("\x1b[0m");
+}
+
+void run_main_menu(void) {
+    int op = 0;
+
+    do {
+        show_header();
+
+        printf("\n");
+        printf("  1. Registar aluguer\n");
+        printf("  2. Registar devolucao\n");
+        printf("  3. Consultar bicicletas\n");
+        printf("  0. Sair\n");
+
+        printf("\nEscolha uma opcao: ");
+        if (!read_int(&op)) {
+            if (feof(stdin)) {
+                break;
+            }
+            clear_screen();
+            printf("Opcao invalida.\n\n");
+            op = -1;
+            continue;
+        }
+
+        switch (op) {
+        case 1:
+            clear_screen();
+            show_menu1();
+            break;
+        case 2:
+            clear_screen();
+            show_menu2();
+            break;
+        case 3:
+            clear_screen();
+            show_menu3();
+            break;
+        case 0:
+            printf("sair\n");
+            break;
+        default:
+            clear_screen();
+            printf("Opcao invalida.\n\n");
+            break;
+        }
+    } while (op != 0);
 }
 
 void show_menu1(void) {
@@ -58,114 +106,87 @@ void show_menu2(void) {
         printf("Nenhuma bicicleta alugada.\n");
         printf("\nPressione Enter para voltar...");
         fflush(stdout);
-
-        int character = 0;
-
-        // Clear the remaining input
-        while ((character = getchar()) != '\n' && character != EOF);
-
-        // Wait for new input
-        if (character == EOF || getchar() == EOF) {
-            return;
-        }
+        wait_for_enter();
     }
     clear_screen();
 }
 
-void show_menu3(void) {
-  int currentpages;
-  int totalpages;
-  int totalbikes = 0;
-  int bikesperpage;
-  char command = '\0';
-
-  const int reservedLines = 12;
-
-  Bike bike = {0};
-
-  FILE *file = fopen("Bicicletas_instalacao", "r");
-
-  if (file == NULL) {
-    perror("Error opening file.\n");
-    return;
-  }
-
-  Bike *bikes = malloc(CAPACIDADE_MAX * sizeof(bike));
-  if (bikes == NULL) {
-    printf("Error allocating memory.\n");
-    fclose(file);
-    return;
-  }
-
-  int result = fscanf(file, "%d %15s %c",
-      &bike.id,
-      bike.type,
-      &bike.status
-  );
-
-  if(result == 3 && totalbikes < CAPACIDADE_MAX){
-    while(result == 3 && totalbikes < CAPACIDADE_MAX){
-      bikes[totalbikes] = bike;
-      totalbikes++;
-
-      if (totalbikes < CAPACIDADE_MAX) {
-        result = fscanf(file, "%d %15s %c", &bike.id, bike.type, &bike.status);
-      }
-    }
-    currentpages = 1;
+static void show_bikes_paginated(const Bike *bikes, int totalbikes) {
+    int currentpages = 1;
+    char command = '\0';
 
     do {
-      clear_screen();
-      show_header();
+        clear_screen();
+        show_header();
 
-      const int terminalHeight = get_terminal_height();
-      bikesperpage = terminalHeight - reservedLines;
+        const int terminalHeight = get_terminal_height();
+        const int bikesperpage = terminalHeight - RESERVED_LINES;
 
-      if (bikesperpage <= 0) {
-        printf("Terminal is too short \n");
-        break;
-      }
-      totalpages = (totalbikes + bikesperpage - 1) / bikesperpage;
+        if (bikesperpage <= 0) {
+            printf("Terminal is too short\n");
+            printf("\nPressione Enter para voltar...");
+            fflush(stdout);
+            wait_for_enter();
+            break;
+        }
 
-      if (currentpages > totalpages) {
-        currentpages = totalpages;
-      }
+        const int totalpages = (totalbikes + bikesperpage - 1) / bikesperpage;
 
-      const int startIndex = (currentpages - 1) * bikesperpage;
-      int endIndex = startIndex + bikesperpage;
+        if (currentpages > totalpages) {
+            currentpages = totalpages;
+        }
 
-      if (endIndex > totalbikes) {
-        endIndex = totalbikes;
-      }
+        const int startIndex = (currentpages - 1) * bikesperpage;
+        int endIndex = startIndex + bikesperpage;
 
-      for (int i = startIndex; i < endIndex; i++) {
-        printf("%d | %s | %c \n",
-           bikes[i].id,
-           bikes[i].type,
-           bikes[i].status
-            );
-      }
+        if (endIndex > totalbikes) {
+            endIndex = totalbikes;
+        }
 
-      printf("\nPagina %d de %d \n ", currentpages, totalpages);
+        for (int i = startIndex; i < endIndex; i++) {
+            printf("%d | %s | %c\n",
+                   bikes[i].id,
+                   bikes[i].type,
+                   bikes[i].status);
+        }
 
-      printf("\n [A] anterior | [D] Seguinte | [Q] Voltar\n");
-      printf("escolha uma opção: ");
-      if (scanf(" %c", &command) != 1) {
-        break;
-      }
+        printf("\nPagina %d de %d\n", currentpages, totalpages);
+        printf("\n [A] Anterior | [D] Seguinte | [Q] Voltar\n");
+        printf("Escolha uma opcao: ");
 
-      if ((command == 'd'|| command == 'D') && (currentpages < totalpages)) {
-        currentpages++;
-      } else if ((command == 'a'|| command == 'A') && currentpages > 1) {
-        currentpages--;
-      }
+        if (!read_char(&command)) {
+            if (feof(stdin)) {
+                break;
+            }
+            continue;
+        }
 
-    } while(command != 'Q' && command != 'q');
-  } else {
-    printf("Error to reading bike data");
-  }
+        if ((command == 'd' || command == 'D') && currentpages < totalpages) {
+            currentpages++;
+        } else if ((command == 'a' || command == 'A') && currentpages > 1) {
+            currentpages--;
+        }
+    } while (command != 'Q' && command != 'q');
+}
 
-  fclose(file);
-  free(bikes);
-  clear_screen();
+void show_menu3(void) {
+    Bike *bikes = malloc(CAPACIDADE_MAX * sizeof(Bike));
+    if (bikes == NULL) {
+        printf("Error allocating memory.\n");
+        return;
+    }
+
+    const int totalbikes = load_bikes(BIKES_FILE, bikes, CAPACIDADE_MAX);
+
+    if (totalbikes > 0) {
+        show_bikes_paginated(bikes, totalbikes);
+    } else {
+        printf("Error reading bike data.\n");
+        printf("\nPressione Enter para voltar...");
+        fflush(stdout);
+        wait_for_enter();
+    }
+
+    free(bikes);
+    clear_screen();
 }
