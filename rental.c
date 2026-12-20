@@ -137,6 +137,134 @@ int export_rentals_txt(const Rental *rentals, int total_rentals,
     return 1;
 }
 
+int load_tariffs(const char *path, Tariff *tariffs, int max_tariffs) {
+    char line[128] = "";
+    int count = 0;
+    FILE *file = NULL;
+
+    // Validar parametros de entrada
+    if (path == NULL || tariffs == NULL || max_tariffs <= 0) {
+        return -1;
+    }
+
+    file = fopen(path, "r");
+    if (file == NULL) {
+        return -1;
+    }
+
+    // Ignorar a linha de cabecalho do ficheiro de tarifario
+    if (fgets(line, sizeof(line), file) == NULL) {
+        fclose(file);
+        return 0;
+    }
+
+    // Ler cada tipo e os seus precos por hora e por dia
+    while (count < max_tariffs && fgets(line, sizeof(line), file) != NULL) {
+        Tariff t = {0};
+        if (sscanf(line, "%15s %lf %lf", t.type, &t.hourly_rate, &t.daily_rate) == 3) {
+            if (t.hourly_rate >= 0.0 && t.daily_rate >= 0.0) {
+                tariffs[count++] = t;
+            }
+        }
+    }
+
+    fclose(file);
+    return count;
+}
+
+static double calculate_rental_price(const Tariff *tariffs, int total_tariffs,
+                                     const char *type, time_t start_time, time_t end_time) {
+    double hourly_rate = 0.0;
+    double daily_rate = 0.0;
+    int found = 0;
+    double elapsed_seconds = 0.0;
+    long hours = 1;
+    double price = 0.0;
+
+    // Procurar os precos correspondentes ao tipo da bicicleta
+    for (int i = 0; i < total_tariffs; i++) {
+        if (strcmp(tariffs[i].type, type) == 0) {
+            hourly_rate = tariffs[i].hourly_rate;
+            daily_rate = tariffs[i].daily_rate;
+            found = 1;
+            break;
+        }
+    }
+
+    if (!found) {
+        return 0.0;
+    }
+
+    elapsed_seconds = difftime(end_time, start_time);
+    // Arredondar horas por excesso (minimo 1 hora)
+    if (elapsed_seconds > 0.0) {
+        hours = ((long)elapsed_seconds + 3599L) / 3600L;
+    }
+
+    // Aplicar regra de preco por hora ou diaria conforme LIMIAR_DIARIO
+    if (hours < LIMIAR_DIARIO) {
+        price = hourly_rate * (double)hours;
+        // Aplicar desconto de longa duracao quando aplicavel
+        if (hours >= MIN_HORAS_DESCONTO) {
+            price *= (1.0 - (double)DESCONTO_LONGA_DURACAO / 100.0);
+        }
+    } else {
+        long days = (hours + 23L) / 24L;
+        price = daily_rate * (double)days;
+    }
+
+    return price;
+}
+
+int return_rental(Bike *bikes, int total_bikes,
+                  Rental *rentals, int total_rentals,
+                  const Tariff *tariffs, int total_tariffs,
+                  int rental_id, Rental *out_rental) {
+    int rental_index = -1;
+    time_t now = 0;
+
+    // Validar parametros recebidos
+    if (bikes == NULL || rentals == NULL || tariffs == NULL || rental_id <= 0) {
+        return -1;
+    }
+
+    // Procurar aluguer ativo com o ID indicado (evita dupla cobranca)
+    for (int i = 0; i < total_rentals; i++) {
+        if (rentals[i].id == rental_id && rentals[i].status == 'A') {
+            rental_index = i;
+            break;
+        }
+    }
+
+    if (rental_index == -1) {
+        return 0;
+    }
+
+    now = time(NULL);
+    rentals[rental_index].end_time = now;
+    rentals[rental_index].price = calculate_rental_price(
+        tariffs, total_tariffs,
+        rentals[rental_index].bike_type,
+        rentals[rental_index].start_time,
+        now
+    );
+    rentals[rental_index].status = 'T';
+
+    // Repor a bicicleta correspondente como disponivel
+    for (int i = 0; i < total_bikes; i++) {
+        if (bikes[i].id == rentals[rental_index].bike_id) {
+            bikes[i].status = 'D';
+            break;
+        }
+    }
+
+    if (out_rental != NULL) {
+        *out_rental = rentals[rental_index];
+    }
+
+    return 1;
+}
+
 int create_rental(Bike *bikes, int total_bikes,
                   Rental *rentals, int *total_rentals, int max_rentals,
                   const char *type, Rental *out_rental) {

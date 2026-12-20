@@ -16,9 +16,21 @@ typedef struct {
     double price;
 } Rental;
 
+// Representa o tarifario de um tipo de bicicleta
+typedef struct {
+    char type[16];
+    double hourly_rate;
+    double daily_rate;
+} Tariff;
+
+int load_tariffs(const char *path, Tariff *tariffs, int max_tariffs);
 int create_rental(Bike *bikes, int total_bikes,
                   Rental *rentals, int *total_rentals, int max_rentals,
                   const char *type, Rental *out_rental);
+int return_rental(Bike *bikes, int total_bikes,
+                  Rental *rentals, int total_rentals,
+                  const Tariff *tariffs, int total_tariffs,
+                  int rental_id, Rental *out_rental);
 void format_rental_time(time_t timestamp, char *buffer, size_t size);
 void write_rentals_list(FILE *stream, const Rental *rentals, int total_rentals);
 int export_rentals_txt(const Rental *rentals, int total_rentals,

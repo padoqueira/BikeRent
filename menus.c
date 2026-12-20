@@ -27,19 +27,23 @@ void run_main_menu(void) {
     int op = 0;
     int total_bikes = 0;
     int total_rentals = 0;
+    int total_tariffs = 0;
 
-    // Alocar frota e historico de alugueres em memoria dinamica
+    // Alocar frota, alugueres e tarifario em memoria dinamica
     Bike *bikes = malloc(CAPACIDADE_MAX * sizeof(Bike));
     Rental *rentals = malloc(MAX_RENTALS * sizeof(Rental));
+    Tariff *tariffs = malloc(MAX_TARIFFS * sizeof(Tariff));
 
-    if (bikes == NULL || rentals == NULL) {
+    if (bikes == NULL || rentals == NULL || tariffs == NULL) {
         free(bikes);
         free(rentals);
+        free(tariffs);
         printf("Erro ao alocar memoria.\n");
         return;
     }
 
     total_bikes = load_bikes(BIKES_FILE, bikes, CAPACIDADE_MAX);
+    total_tariffs = load_tariffs(TARIFF_FILE, tariffs, MAX_TARIFFS);
 
     do {
         show_header();
@@ -69,7 +73,7 @@ void run_main_menu(void) {
             break;
         case 2:
             clear_screen();
-            show_menu2();
+            show_menu2(bikes, total_bikes, rentals, total_rentals, tariffs, total_tariffs);
             break;
         case 3:
             clear_screen();
@@ -91,6 +95,7 @@ void run_main_menu(void) {
 
     free(bikes);
     free(rentals);
+    free(tariffs);
 }
 
 void show_menu1(Bike *bikes, int total_bikes,
@@ -166,28 +171,83 @@ void show_menu1(Bike *bikes, int total_bikes,
     clear_screen();
 }
 
-void show_menu2(void) {
-    int opm;
+void show_menu2(Bike *bikes, int total_bikes,
+                Rental *rentals, int total_rentals,
+                const Tariff *tariffs, int total_tariffs) {
+    int active_count = 0;
+    int rental_id = 0;
+    Rental closed = {0};
+    int result = 0;
+
     show_header();
+    printf("\n");
 
-    int bikeRented = 0;
-    bool hasbikeRented = bikeRented > 0;
-
-    if (hasbikeRented) {
-        printf("\n");
-        printf("  1. nenhuma bike alugada\n");
-
-        printf("\nEscolha uma opcao: ");
-        if (!read_int(&opm)) {
-            printf("Invalid input.\n");
-            return;
+    // Percorrer e listar apenas os alugueres ainda ativos
+    for (int i = 0; i < total_rentals; i++) {
+        if (rentals[i].status == 'A') {
+            char start_buf[32] = "";
+            format_rental_time(rentals[i].start_time, start_buf, sizeof(start_buf));
+            printf("  Aluguer #%d | Bike #%d (%s) | Inicio: %s\n",
+                   rentals[i].id,
+                   rentals[i].bike_id,
+                   rentals[i].bike_type,
+                   start_buf);
+            active_count++;
         }
-    } else {
+    }
+
+    // Informar caso nao exista nenhum aluguer ativo
+    if (active_count == 0) {
         printf("Nenhuma bicicleta alugada.\n");
         printf("\nPressione Enter para voltar...");
         fflush(stdout);
         wait_for_enter();
+        clear_screen();
+        return;
     }
+
+    printf("\nNumero do aluguer a devolver (0 para voltar): ");
+    if (!read_int(&rental_id) || rental_id < 0) {
+        printf("Opcao invalida.\n");
+        printf("\nPressione Enter para voltar...");
+        fflush(stdout);
+        wait_for_enter();
+        clear_screen();
+        return;
+    }
+
+    if (rental_id == 0) {
+        clear_screen();
+        return;
+    }
+
+    result = return_rental(bikes, total_bikes, rentals, total_rentals,
+                           tariffs, total_tariffs, rental_id, &closed);
+
+    clear_screen();
+    show_header();
+
+    // Apresentar talao final ou mensagem caso o aluguer nao esteja ativo
+    if (result == 1) {
+        char start_buf[32] = "";
+        char end_buf[32] = "";
+        format_rental_time(closed.start_time, start_buf, sizeof(start_buf));
+        format_rental_time(closed.end_time, end_buf, sizeof(end_buf));
+
+        printf("\n--- TALAO DE DEVOLUCAO ---\n");
+        printf("Numero do aluguer: %d\n", closed.id);
+        printf("Bicicleta:         #%d (%s)\n", closed.bike_id, closed.bike_type);
+        printf("Data/hora inicio:  %s\n", start_buf);
+        printf("Data/hora fim:     %s\n", end_buf);
+        printf("Valor a pagar:     %.2f EUR\n", closed.price);
+        printf("--------------------------\n");
+    } else {
+        printf("\nAluguer #%d nao encontrado ou ja devolvido.\n", rental_id);
+    }
+
+    printf("\nPressione Enter para voltar...");
+    fflush(stdout);
+    wait_for_enter();
     clear_screen();
 }
 
