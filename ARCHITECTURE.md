@@ -1,6 +1,6 @@
 # BikeRent | Arquitetura e trabalho em equipa
 
-Referência verificada em 20/12/2026 · [main em 6f70fe0f](https://gitlab.com/SrPadoUwU/bikerent/-/tree/6f70fe0f880aa8fc700a34f5ce4a53dc06bd7bc1) · C11
+Referência de 20/12/2026 · `docs/arquitetura-bikerent` com frota em memória · C11
 
 **Antes de escrever código**, consulta a tarefa, os cabeçalhos da tua branch e as alterações em curso. Se duas pessoas precisarem de mudar a mesma estrutura, combinem primeiro uma única definição. Uma integração sem conflitos de texto pode deixar duas versões incompatíveis da mesma regra.
 
@@ -14,7 +14,7 @@ Enunciado de Algoritmos e Programação 2026/27, páginas 1–4. Avaliação da 
 
 | Nº | Estado | Requisito | Evidência e condição para concluir |
 |---|---|---|---|
-| 1 | 🟡 | Instalar a frota | `load_bikes` lê o texto apenas na opção 3. Carregar uma vez na instalação e detetar excesso de capacidade sem truncar silenciosamente. |
+| 1 | 🟡 | Instalar a frota | `main` carrega a frota uma vez por execução. Falta distinguir instalação de reinício, validar os registos e detetar excesso de capacidade. |
 | 2 | 🔴 | Instalar o tarifário | Existe o ficheiro. Falta ignorar o cabeçalho, validar e guardar os dois preços de cada um dos quatro tipos. |
 | 3 | 🔴 | Retomar sessão | Distinguir instalação de arranque normal. Reabrir os binários e verificar que o histórico e os estados sobrevivem ao reinício. |
 | 4 | 🔴 | Contadores no menu | Mostrar D, A e M em cada retorno ao menu. A soma deve corresponder à frota carregada. |
@@ -23,7 +23,7 @@ Enunciado de Algoritmos e Programação 2026/27, páginas 1–4. Avaliação da 
 | 7 | 🔴 | Consulta por número | Procurar pelo número do aluguer, incluindo ativos e terminados. Testar número inexistente. |
 | 8 | 🔴 | Cancelamento | Anular um levantamento feito por engano e repor A → D. Não contar o cancelamento como devolução paga. |
 | 9 | 🔴 | Manutenção | Registar avaria (a), revisão periódica (r) ou outro (o). Permitir D → M → D e proteger bicicletas alugadas. |
-| 10 | 🟢 | Frota paginada | Opção 3 verificada com os 100 registos, tipo e estado, em 9 páginas. A e D navegam e Q regressa. Repetir após a integração da frota partilhada. |
+| 10 | 🟢 | Frota paginada | Opção 3 verificada com os 100 registos, tipo e estado, em 9 páginas. A e D navegam e Q regressa. Voltar à opção 3 reutiliza a frota em memória. |
 | 11 | 🔴 | Alugueres por dia | Pedir uma data válida e listar os alugueres desse dia. Testar também um dia vazio. |
 | 12 | 🔴 | Alugueres em curso | Listar os levantamentos ainda por devolver. Após devolução ou cancelamento, retirar da lista. |
 | 13 | 🔴 | Faturação entre datas | Somar os valores faturados no intervalo. Testar limites, datas invertidas e intervalos sem pagamentos. |
@@ -66,31 +66,39 @@ Arredondar a duração por excesso para obter H em horas. Abaixo do limiar, mult
 
 ### Normas e entrega
 
-- 🟢 Divisão em módulos C11, compilação com avisos ativos e memória dinâmica na consulta da frota.
+- 🟢 Divisão em módulos C11, compilação com avisos ativos e memória dinâmica durante a sessão.
 - 🟡 Rever inicialização na declaração, validação de parâmetros e entradas, constantes, repetição, estado global e comentários antes de seleções, ciclos e operações não óbvias. Documentar os valores válidos dos campos.
 - **A confirmar com o grupo** — relatório PDF até 10 páginas da introdução à conclusão, com funcionalidades realizadas e em falta. Vídeo até 3 minutos. Juntar identificação TXT, fontes, listagens TXT e binários de utilização num único `GRNN.zip` conforme o nome do grupo. Um elemento submete no Moodle. Todos participam na defesa individual.
 - O enunciado admite IA para apoio à aprendizagem e exclui a geração direta da solução. Usar o guia para rever decisões e preparar a explicação de cada função.
 
 ## 1. O que funciona hoje
 
-O BikeRent é uma aplicação de terminal. `main.c` chama `run_main_menu()`, que apresenta o cabeçalho, lê um inteiro e encaminha a escolha. Depois de cada operação, o controlo volta ao menu principal.
+Ao arrancar, `main` cria uma `Fleet`, reserva o vetor com `fleet_init` e chama `fleet_load` uma única vez. Se a reserva falhar ou nenhum registo for carregado, o programa comunica o erro e termina antes do menu. Quando a reserva já ocorreu, `main` liberta a memória antes de sair.
+
+```text
+main
+  ├─ fleet_init → fleet_load → load_bikes
+  ├─ run_main_menu(&fleet)
+  │    └─ opção 3 → show_menu3(fleet) → show_bikes_paginated(fleet)
+  └─ fleet_free
+```
 
 | Opção | Função em `menus.c` | Comportamento observado no código |
 |---|---|---|
 | 1 · Registar aluguer | `show_menu1()` | Mostra quatro tipos e lê um inteiro. Falta validar o intervalo, selecionar uma bicicleta e registar o aluguer. |
 | 2 · Registar devolução | `show_menu2()` | O contador local `bikeRented` começa sempre a zero. A mensagem de ausência de alugueres aparece mesmo com registos A no ficheiro. |
-| 3 · Consultar bicicletas | `show_menu3()` | Aloca o vetor, carrega os dados, mostra páginas e liberta o vetor. A e D navegam, Q volta. Aceita minúsculas. |
-| 0 · Sair | `run_main_menu()` | Termina o ciclo. O fim da entrada também permite sair. |
+| 3 · Consultar bicicletas | `show_menu3()` | Apresenta a frota recebida do menu principal. A e D navegam, Q volta. Aceita minúsculas. |
+| 0 · Sair | `run_main_menu()` | A opção 0 ou o fim da entrada devolve o controlo a `main`, que chama `fleet_free`. |
 
-**Consequência para o grupo** — alterar uma bicicleta num vetor temporário do menu 1 não muda o que aparece no menu 3. Cada consulta volta a ler o ficheiro. Resolvam a partilha do estado antes de ligar alugueres e devoluções à interface.
+As opções 1 e 2 ainda não recebem a frota. Quando forem integradas, devem atualizar os mesmos registos que a opção 3 apresenta. Ao reiniciar, o programa volta a ler o ficheiro de instalação. Ainda não guarda alterações em disco.
 
 ## 2. Onde fica cada responsabilidade
 
 | Ficheiros | Responsabilidade atual | Ao acrescentar código |
 |---|---|---|
-| `main.c` | Arranque e retorno ao sistema | Manter curto. É o ponto natural para gerir recursos que duram toda a sessão. |
+| `main.c` | Criação, carregamento e libertação da frota | Manter a gestão da memória no arranque e na saída. |
 | `menus.h`, `menus.c` | Cabeçalho, navegação, mensagens, interação e paginação | Recolher opções, chamar operações e apresentar resultados. Evitar cálculos de preços ou parsing de ficheiros aqui. |
-| `bike.h`, `bike.c` | Tipo `Bike` e carregamento de bicicletas | Concentrar aqui a representação e o acesso à frota. Reutilizar o carregador. |
+| `bike.h`, `bike.c` | Tipos `Bike` e `Fleet`, alocação e leitura | Concentrar aqui a representação e o acesso à frota. Reutilizar o carregador. |
 | `input.h`, `input.c` | Leitura validada de linhas de `stdin` e pausa | Reutilizar as funções existentes. Validar o significado da escolha no módulo que conhece a operação. |
 | `terminal.h`, `terminal.c` | Limpeza ANSI e altura do terminal via `ioctl` | Isolar dependências do sistema. A altura de recurso é 24 linhas. |
 | `config.h` | `CAPACIDADE_MAX` = 100, `BIKES_FILE` e `RESERVED_LINES` = 12 | Evitar cópias destes valores nos menus. |
@@ -100,10 +108,13 @@ O BikeRent é uma aplicação de terminal. `main.c` chama `run_main_menu()`, que
 
 ### Contratos a preservar
 
+- `Fleet.bikes` aponta para o vetor. `capacity` indica o espaço reservado e `total` indica quantos elementos podem ser consultados. `fleet_init` reserva o vetor com `calloc` e começa com zero registos.
+- `fleet_load` chama `load_bikes`, atualiza `total` e devolve a contagem ou −1 em caso de erro. `fleet_free` liberta o vetor, coloca o ponteiro a `NULL` e repõe os contadores a zero.
+- `run_main_menu` e `show_menu3` recebem `const Fleet *`. O ponteiro é emprestado. Estes menus não libertam a frota. O qualificador protege os campos de `Fleet`, mas ainda permite escrever nos elementos apontados por `bikes`.
 - `int load_bikes(const char *path, Bike *bikes, int max_bikes)` recebe memória do chamador. Devolve −1 para argumentos inválidos ou falha ao abrir, 0 se não leu registos, ou a quantidade carregada. Usar apenas os índices de 0 até `total - 1`. O chamador liberta a memória que alocou.
 - `bool read_int(int *value)` e `bool read_char(char *value)` escrevem o resultado em caso de sucesso. Só usar o valor quando a função devolver verdadeiro. Um inteiro válido como 99 ainda pode ser uma opção inválida. Em ciclos, distinguir entrada inválida de `feof(stdin)` para evitar repetir indefinidamente.
 - `wait_for_enter()` consome até à próxima mudança de linha ou EOF. As leituras normais já consomem a linha. Evitar um segundo `getchar()` para a mesma pausa.
-- `show_bikes_paginated(const Bike *bikes, int totalbikes)` é privada de `menus.c`. Recebe uma vista de leitura com total positivo. Recalcula a capacidade da página pela altura disponível e avisa quando não cabe nenhuma linha. Não liberta os dados.
+- `show_bikes_paginated(const Fleet *fleet)` é privada de `menus.c`. Recebe uma vista de leitura com total positivo. Recalcula a capacidade da página pela altura disponível e avisa quando não cabe nenhuma linha. Não liberta os dados.
 - `clear_screen()` e `get_terminal_height()` são a interface para o terminal. A implementação usa cabeçalhos POSIX. Confirmar a compatibilidade antes de assumir suporte a Windows nativo.
 
 ## 3. Ficheiros de dados
@@ -143,18 +154,16 @@ Ao desenvolver o leitor, tratar o cabeçalho e usar as chaves do ficheiro. O ró
 
 | Frente | Responsável sugerido | Âmbito | Resultado verificável |
 |---|---|---|---|
-| Frota durante a sessão | Pessoa A | `bike.c`, `bike.h`, `main.c` e passagem da frota em `menus.c/.h` | A consulta usa a mesma frota durante toda a execução. |
+| Validação da frota | Pessoa A | `bike.c`, `bike.h` e `config.h` | Detetar excesso de capacidade, IDs repetidos, tipos e estados inválidos. |
 | Tarifário | Pessoa B | Novo par `tarifario.c/.h` após acordo sobre a interface | Ler os quatro tipos, pesquisar um tipo e comunicar erros sem depender dos menus. |
 | Integração | Pessoa A ou responsável combinado | `Makefile`, `config.h`, ligação aos menus | Compilação completa com os módulos das duas pessoas. |
 | Aluguer e devolução | Dividir após definir o registo comum | Uma pessoa por operação, com um único contrato para o aluguer ativo | Alugar, consultar, devolver e voltar a consultar na mesma sessão. |
 
-### A transição para uma frota partilhada
+### Próximas decisões sobre a frota
 
-Há um rascunho local com `Fleet`, `fleet_init`, `fleet_load` e `fleet_free`. Estes símbolos ainda não fazem parte da revisão de referência. Antes de criar outro gestor de bicicletas, verificar se a alteração já entrou na branch de trabalho.
-
-1. Acordar quem cria a frota, o que acontece quando o carregamento falha e quem liberta os recursos. Uma opção é criar em `main`, carregar uma vez e libertar ao sair, incluindo nos caminhos de erro após a alocação.
-2. Passar a mesma frota aos menus. Consulta recebe acesso de leitura. As operações que alteram o estado precisam de acesso de escrita controlado. Evitar remover `const` com conversões forçadas.
-3. Ao migrar a consulta, retirar em conjunto a alocação, a leitura e o `free` locais de `show_menu3`. Reutilizar a paginação. Libertar ali uma frota partilhada deixaria os outros menus com memória inválida.
+1. Confirmar a capacidade do grupo e decidir como comunicar erros de leitura parcial.
+2. Calcular os contadores D, A e M a partir dos registos carregados ao apresentar o menu.
+3. Definir as operações que podem alterar a frota e manter a paginação apenas para consulta.
 4. Definir o que identifica um aluguer ativo e como tratar os estados A existentes no arranque. O ficheiro de bicicletas não contém hora de início nem cliente. Não inventar esses dados para calcular uma devolução.
 5. Combinar separadamente o que sobrevive ao encerramento. Partilhar memória durante uma sessão não grava alterações em disco. Preservar os ficheiros de instalação durante os testes.
 
@@ -237,6 +246,7 @@ Esperar rejeição de `abc`, abertura da consulta, avanço se houver mais págin
 |---|---|
 | Entrada | Linha vazia, inteiro excessivo, texto após número, opção fora do menu e EOF. |
 | Consulta | A na primeira página, D na última, Q, terminal baixo e última página incompleta. |
+| Sessão | Numa cópia de teste, depois de aparecer o menu, mudar o nome do ficheiro de bicicletas. Abrir a opção 3 duas vezes. Os dados devem continuar disponíveis até sair. |
 | Dados | Em cópias de teste, experimentar ficheiro ausente, vazio, registo inválido a meio e capacidade inferior ao total. |
 | Tarifário futuro | Cabeçalho, quatro tipos, chave desconhecida, valores inválidos e preço decimal. |
 | Operações futuras | Recusar aluguer duplicado, manutenção e devolução repetida. Confirmar que uma falha deixa os dados coerentes. |

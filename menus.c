@@ -6,7 +6,6 @@
 
 #include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>
 
 #include "bike.h"
 #include "config.h"
@@ -22,7 +21,7 @@ void show_header(void) {
     printf("\x1b[0m");
 }
 
-void run_main_menu(void) {
+void run_main_menu(const Fleet *fleet) {
     int op = 0;
 
     do {
@@ -56,7 +55,7 @@ void run_main_menu(void) {
             break;
         case 3:
             clear_screen();
-            show_menu3();
+            show_menu3(fleet);
             break;
         case 0:
             printf("sair\n");
@@ -111,7 +110,7 @@ void show_menu2(void) {
     clear_screen();
 }
 
-static void show_bikes_paginated(const Bike *bikes, int totalbikes) {
+static void show_bikes_paginated(const Fleet *fleet) {
     int currentpages = 1;
     char command = '\0';
 
@@ -130,7 +129,7 @@ static void show_bikes_paginated(const Bike *bikes, int totalbikes) {
             break;
         }
 
-        const int totalpages = (totalbikes + bikesperpage - 1) / bikesperpage;
+        const int totalpages = (fleet->total + bikesperpage - 1) / bikesperpage;
 
         if (currentpages > totalpages) {
             currentpages = totalpages;
@@ -139,15 +138,15 @@ static void show_bikes_paginated(const Bike *bikes, int totalbikes) {
         const int startIndex = (currentpages - 1) * bikesperpage;
         int endIndex = startIndex + bikesperpage;
 
-        if (endIndex > totalbikes) {
-            endIndex = totalbikes;
+        if (endIndex > fleet->total) {
+            endIndex = fleet->total;
         }
 
         for (int i = startIndex; i < endIndex; i++) {
             printf("%d | %s | %c\n",
-                   bikes[i].id,
-                   bikes[i].type,
-                   bikes[i].status);
+                   fleet->bikes[i].id,
+                   fleet->bikes[i].type,
+                   fleet->bikes[i].status);
         }
 
         printf("\nPagina %d de %d\n", currentpages, totalpages);
@@ -169,24 +168,7 @@ static void show_bikes_paginated(const Bike *bikes, int totalbikes) {
     } while (command != 'Q' && command != 'q');
 }
 
-void show_menu3(void) {
-    Bike *bikes = malloc(CAPACIDADE_MAX * sizeof(Bike));
-    if (bikes == NULL) {
-        printf("Error allocating memory.\n");
-        return;
-    }
-
-    const int totalbikes = load_bikes(BIKES_FILE, bikes, CAPACIDADE_MAX);
-
-    if (totalbikes > 0) {
-        show_bikes_paginated(bikes, totalbikes);
-    } else {
-        printf("Error reading bike data.\n");
-        printf("\nPressione Enter para voltar...");
-        fflush(stdout);
-        wait_for_enter();
-    }
-
-    free(bikes);
+void show_menu3(const Fleet *fleet) {
+    show_bikes_paginated(fleet);
     clear_screen();
 }
