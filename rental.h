@@ -36,8 +36,10 @@ int cancel_rental(Bike *bikes, int total_bikes,
                   Rental *rentals, int total_rentals,
                   int rental_id, Rental *out_rental);
 void format_rental_time(time_t timestamp, char *buffer, size_t size);
-void write_rentals_list(FILE *stream, const Rental *rentals, int total_rentals);
+int write_rentals_list(FILE *stream, const Rental *rentals, int total_rentals,
+                       char status_filter);
 int export_rentals_txt(const Rental *rentals, int total_rentals,
-                       const char *filename, char *out_path, size_t out_path_size);
+                       char status_filter, const char *filename,
+                       char *out_path, size_t out_path_size);
 
 #endif

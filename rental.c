@@ -30,24 +30,29 @@ void format_rental_time(time_t timestamp, char *buffer, size_t size) {
     }
 }
 
-// Escreve a listagem completa de alugueres no stream indicado (ecra ou ficheiro)
-void write_rentals_list(FILE *stream, const Rental *rentals, int total_rentals) {
+// Escreve a listagem de alugueres no stream indicado (ecra ou ficheiro)
+// status_filter: 'A', 'T', 'C' para filtrar por estado, ou '\0' para listar todos
+int write_rentals_list(FILE *stream, const Rental *rentals, int total_rentals,
+                       char status_filter) {
+    int count = 0;
+
     // Validar parametros recebidos
     if (stream == NULL || rentals == NULL) {
-        return;
+        return 0;
     }
 
-    // Informar caso ainda nao existam alugueres registados
-    if (total_rentals <= 0) {
-        fprintf(stream, "Nenhum aluguer registado.\n");
-        return;
-    }
-
-    fprintf(stream, "%-4s | %-6s | %-10s | %-6s | %-19s | %-19s | %s\n",
-            "ID", "Bike", "Tipo", "Estado", "Inicio", "Fim", "Preco");
-
-    // Percorrer e imprimir todos os alugueres registados
+    // Percorrer e imprimir apenas os alugueres que correspondem ao filtro
     for (int i = 0; i < total_rentals; i++) {
+        if (status_filter != '\0' && rentals[i].status != status_filter) {
+            continue;
+        }
+
+        // Imprimir cabecalho apenas quando encontrar o primeiro registo
+        if (count == 0) {
+            fprintf(stream, "%-4s | %-6s | %-10s | %-6s | %-19s | %-19s | %s\n",
+                    "ID", "Bike", "Tipo", "Estado", "Inicio", "Fim", "Preco");
+        }
+
         char start_buf[32] = "";
         char end_buf[32] = "";
 
@@ -62,7 +67,15 @@ void write_rentals_list(FILE *stream, const Rental *rentals, int total_rentals) 
                 start_buf,
                 end_buf,
                 rentals[i].price);
+        count++;
     }
+
+    // Informar caso nenhum registo corresponda ao filtro
+    if (count == 0) {
+        fprintf(stream, "Nenhum aluguer encontrado.\n");
+    }
+
+    return count;
 }
 
 // Aceita apenas letras, numeros, '-', '_' e '.' no nome do ficheiro
@@ -81,9 +94,10 @@ static int is_valid_filename(const char *filename) {
     return 1;
 }
 
-// Exporta todos os alugueres para um ficheiro TXT dentro da pasta output
+// Exporta os alugueres filtrados para um ficheiro TXT dentro da pasta output
 int export_rentals_txt(const Rental *rentals, int total_rentals,
-                       const char *filename, char *out_path, size_t out_path_size) {
+                       char status_filter, const char *filename,
+                       char *out_path, size_t out_path_size) {
     char final_path[MAX_PATH_LEN] = "";
     const char *extension = ".txt";
     size_t name_len = 0;
@@ -121,7 +135,7 @@ int export_rentals_txt(const Rental *rentals, int total_rentals,
         return 0;
     }
 
-    write_rentals_list(file, rentals, total_rentals);
+    write_rentals_list(file, rentals, total_rentals, status_filter);
 
     // Verificar falha ao fechar o ficheiro
     if (fclose(file) != 0) {

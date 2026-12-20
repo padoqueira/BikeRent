@@ -192,19 +192,8 @@ void show_menu2(Bike *bikes, int total_bikes,
     show_header();
     printf("\n");
 
-    // Percorrer e listar apenas os alugueres ainda ativos
-    for (int i = 0; i < total_rentals; i++) {
-        if (rentals[i].status == 'A') {
-            char start_buf[32] = "";
-            format_rental_time(rentals[i].start_time, start_buf, sizeof(start_buf));
-            printf("  Aluguer #%d | Bike #%d (%s) | Inicio: %s\n",
-                   rentals[i].id,
-                   rentals[i].bike_id,
-                   rentals[i].bike_type,
-                   start_buf);
-            active_count++;
-        }
-    }
+    // Listar apenas os alugueres ainda ativos
+    active_count = write_rentals_list(stdout, rentals, total_rentals, 'A');
 
     // Informar caso nao exista nenhum aluguer ativo
     if (active_count == 0) {
@@ -334,24 +323,20 @@ void show_menu3(const Bike *bikes, int total_bikes) {
 
 void show_menu4(const Rental *rentals, int total_rentals) {
     char command = '\0';
+    char status_filter = '\0';
 
     // Manter a listagem aberta ate o utilizador escolher voltar
     do {
         clear_screen();
         show_header();
-        printf("\n");
+        printf("\nFiltro: %s\n\n",
+               status_filter == 'A' ? "Ativos (A)" :
+               status_filter == 'T' ? "Terminados (T)" :
+               status_filter == 'C' ? "Cancelados (C)" : "Todos");
 
-        write_rentals_list(stdout, rentals, total_rentals);
+        int shown_count = write_rentals_list(stdout, rentals, total_rentals, status_filter);
 
-        // Sem alugueres: apenas aguardar Enter para voltar
-        if (total_rentals <= 0) {
-            printf("\nPressione Enter para voltar...");
-            fflush(stdout);
-            wait_for_enter();
-            break;
-        }
-
-        printf("\n [E] Exportar para TXT | [Q] Voltar\n");
+        printf("\n [L] Todos | [A] Ativos | [T] Terminados | [C] Cancelados | [E] Exportar TXT | [Q] Voltar\n");
         printf("Escolha uma opcao: ");
 
         // Ler comando de navegacao da listagem
@@ -362,25 +347,37 @@ void show_menu4(const Rental *rentals, int total_rentals) {
             continue;
         }
 
-        // Exportar listagem completa para ficheiro TXT em OUTPUT_DIR
-        if (command == 'e' || command == 'E') {
-            char filename[MAX_FILENAME_LEN] = "";
-            char saved_path[MAX_PATH_LEN] = "";
-            int export_result = 0;
-
-            printf("\nNome do ficheiro TXT (sera guardado em %s/): ", OUTPUT_DIR);
-            if (!read_string(filename, sizeof(filename))) {
-                printf("Nome de ficheiro invalido.\n");
+        // Atualizar filtro ou exportar a listagem visivel
+        if (command == 'L') {
+            status_filter = '\0';
+        } else if (command == 'A') {
+            status_filter = 'A';
+        } else if (command == 'T') {
+            status_filter = 'T';
+        } else if (command == 'C') {
+            status_filter = 'C';
+        } else if (command == 'E') {
+            if (shown_count <= 0) {
+                printf("\nNao ha alugueres para exportar com este filtro.\n");
             } else {
-                export_result = export_rentals_txt(rentals, total_rentals, filename,
-                                                   saved_path, sizeof(saved_path));
-                // Apresentar resultado da exportacao
-                if (export_result == 1) {
-                    printf("Listagem guardada em: %s\n", saved_path);
-                } else if (export_result == -1) {
-                    printf("Nome de ficheiro invalido (use letras, numeros, '-', '_' ou '.').\n");
+                char filename[MAX_FILENAME_LEN] = "";
+                char saved_path[MAX_PATH_LEN] = "";
+                int export_result = 0;
+
+                printf("\nNome do ficheiro TXT (sera guardado em %s/): ", OUTPUT_DIR);
+                if (!read_string(filename, sizeof(filename))) {
+                    printf("Nome de ficheiro invalido.\n");
                 } else {
-                    printf("Erro ao gravar ficheiro em %s/.\n", OUTPUT_DIR);
+                    export_result = export_rentals_txt(rentals, total_rentals, status_filter,
+                                                       filename, saved_path, sizeof(saved_path));
+                    // Apresentar resultado da exportacao
+                    if (export_result == 1) {
+                        printf("Listagem guardada em: %s\n", saved_path);
+                    } else if (export_result == -1) {
+                        printf("Nome de ficheiro invalido (use letras, numeros, '-', '_' ou '.').\n");
+                    } else {
+                        printf("Erro ao gravar ficheiro em %s/.\n", OUTPUT_DIR);
+                    }
                 }
             }
 
@@ -388,7 +385,7 @@ void show_menu4(const Rental *rentals, int total_rentals) {
             fflush(stdout);
             wait_for_enter();
         }
-    } while (command != 'q' && command != 'Q');
+    } while (command != 'Q');
 
     clear_screen();
 }
@@ -453,19 +450,8 @@ void show_menu6(Bike *bikes, int total_bikes, Rental *rentals, int total_rentals
     show_header();
     printf("\n");
 
-    // Percorrer e listar apenas os alugueres ainda ativos
-    for (int i = 0; i < total_rentals; i++) {
-        if (rentals[i].status == 'A') {
-            char start_buf[32] = "";
-            format_rental_time(rentals[i].start_time, start_buf, sizeof(start_buf));
-            printf("  Aluguer #%d | Bike #%d (%s) | Inicio: %s\n",
-                   rentals[i].id,
-                   rentals[i].bike_id,
-                   rentals[i].bike_type,
-                   start_buf);
-            active_count++;
-        }
-    }
+    // Listar apenas os alugueres ainda ativos
+    active_count = write_rentals_list(stdout, rentals, total_rentals, 'A');
 
     // Informar caso nao exista nenhum aluguer ativo para cancelar
     if (active_count == 0) {
