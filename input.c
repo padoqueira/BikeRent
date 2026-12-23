@@ -87,7 +87,7 @@ bool read_char(char *value) {
         return false;
     }
 
-    *value = ch;
+    *value = (char)toupper((unsigned char)ch);
     return true;
 }
 

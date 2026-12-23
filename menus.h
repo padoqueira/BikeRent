@@ -9,7 +9,7 @@
 #include "rental.h"
 
 void show_header(void);
-void run_main_menu(void);
+int run_main_menu(void);
 void show_menu1(Bike *bikes, int total_bikes,
                 Rental *rentals, int *total_rentals, int max_rentals);
 void show_menu2(Bike *bikes, int total_bikes,

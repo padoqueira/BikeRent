@@ -8,9 +8,20 @@
 #include <unistd.h>
 #endif
 
-// limpar tela
+// Em consolas antigas ou com saida redirecionada, usar texto simples.
+int supports_ansi(void) {
+#ifdef _WIN32
+    HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD mode = 0;
+    return GetConsoleMode(output, &mode) &&
+           SetConsoleMode(output, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+#else
+    return isatty(STDOUT_FILENO);
+#endif
+}
+
 void clear_screen(void) {
-    printf("\x1b[2J\x1b[H");
+    if (supports_ansi()) printf("\x1b[2J\x1b[H");
     fflush(stdout);
 }
 

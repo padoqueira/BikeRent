@@ -1,6 +1,13 @@
 #include "rental.h"
 
 #include <ctype.h>
+#include <math.h>
+#include <errno.h>
+#ifdef _WIN32
+#include <direct.h>
+#else
+#include <sys/stat.h>
+#endif
 #include <stdio.h>
 #include <string.h>
 
@@ -94,10 +101,7 @@ static int is_valid_filename(const char *filename) {
     return 1;
 }
 
-// Exporta os alugueres filtrados para um ficheiro TXT dentro da pasta output
-int export_rentals_txt(const Rental *rentals, int total_rentals,
-                       char status_filter, const char *filename,
-                       char *out_path, size_t out_path_size) {
+FILE *open_export(const char *filename, char *out_path, size_t out_path_size) {
     char final_path[MAX_PATH_LEN] = "";
     const char *extension = ".txt";
     size_t name_len = 0;
@@ -107,8 +111,8 @@ int export_rentals_txt(const Rental *rentals, int total_rentals,
     FILE *file = NULL;
 
     // Validar parametros e nome de ficheiro
-    if (rentals == NULL || !is_valid_filename(filename)) {
-        return -1;
+    if (!is_valid_filename(filename)) {
+        return NULL;
     }
 
     name_len = strlen(filename);
@@ -126,64 +130,56 @@ int export_rentals_txt(const Rental *rentals, int total_rentals,
 
     // Validar que o caminho coube no buffer
     if (written < 0 || (size_t)written >= sizeof(final_path)) {
-        return -1;
+        return NULL;
     }
 
+#ifdef _WIN32
+    int result = _mkdir(OUTPUT_DIR);
+#else
+    int result = mkdir(OUTPUT_DIR, 0755);
+#endif
+    if (result && errno != EEXIST) return NULL;
     file = fopen(final_path, "w");
-    // Validar abertura do ficheiro para escrita
-    if (file == NULL) {
-        return 0;
-    }
+    if (file && out_path && out_path_size)
+        snprintf(out_path, out_path_size, "%s", final_path);
+    return file;
+}
 
+int export_rentals_txt(const Rental *rentals, int total_rentals,
+                       char status_filter, const char *filename,
+                       char *out_path, size_t out_path_size) {
+    if (!rentals || !is_valid_filename(filename)) return -1;
+    FILE *file = open_export(filename, out_path, out_path_size);
+    if (!file) return 0;
     write_rentals_list(file, rentals, total_rentals, status_filter);
-
-    // Verificar falha ao fechar o ficheiro
-    if (fclose(file) != 0) {
-        return 0;
-    }
-
-    // Devolver caminho final gerado quando solicitado
-    if (out_path != NULL && out_path_size > 0) {
-        strncpy(out_path, final_path, out_path_size - 1);
-        out_path[out_path_size - 1] = '\0';
-    }
-
-    return 1;
+    int failed = ferror(file);
+    return fclose(file) == 0 && !failed;
 }
 
 int load_tariffs(const char *path, Tariff *tariffs, int max_tariffs) {
-    char line[128] = "";
-    int count = 0;
-    FILE *file = NULL;
-
-    // Validar parametros de entrada
-    if (path == NULL || tariffs == NULL || max_tariffs <= 0) {
-        return -1;
-    }
-
-    file = fopen(path, "r");
-    if (file == NULL) {
-        return -1;
-    }
-
-    // Ignorar a linha de cabecalho do ficheiro de tarifario
-    if (fgets(line, sizeof(line), file) == NULL) {
-        fclose(file);
-        return 0;
-    }
-
-    // Ler cada tipo e os seus precos por hora e por dia
-    while (count < max_tariffs && fgets(line, sizeof(line), file) != NULL) {
+    if (!path || !tariffs || max_tariffs < MAX_TARIFFS) return -1;
+    FILE *file = fopen(path, "r");
+    if (!file) return -1;
+    char line[256] = "";
+    int count = 0, seen[MAX_TARIFFS] = {0};
+    while (fgets(line, sizeof line, file)) {
         Tariff t = {0};
-        if (sscanf(line, "%15s %lf %lf", t.type, &t.hourly_rate, &t.daily_rate) == 3) {
-            if (t.hourly_rate >= 0.0 && t.daily_rate >= 0.0) {
-                tariffs[count++] = t;
-            }
+        char extra = 0;
+        if (!strncmp(line, "<tipo>", 6) || strspn(line, " \t\r\n") == strlen(line)) continue;
+        int k = -1;
+        if (sscanf(line, "%15s %lf %lf %c", t.type, &t.hourly_rate, &t.daily_rate, &extra) != 3 ||
+            (k = type_index(t.type)) < 0 || seen[k] ||
+            !isfinite(t.hourly_rate) || !isfinite(t.daily_rate) ||
+            t.hourly_rate < 0 || t.daily_rate < 0) {
+            count = -1;
+            break;
         }
+        seen[k] = 1;
+        tariffs[count++] = t;
     }
-
+    if (ferror(file)) count = -1;
     fclose(file);
-    return count;
+    return count == MAX_TARIFFS ? count : -1;
 }
 
 static double calculate_rental_price(const Tariff *tariffs, int total_tariffs,
@@ -192,7 +188,7 @@ static double calculate_rental_price(const Tariff *tariffs, int total_tariffs,
     double daily_rate = 0.0;
     int found = 0;
     double elapsed_seconds = 0.0;
-    long hours = 1;
+    long long hours = 1;
     double price = 0.0;
 
     // Procurar os precos correspondentes ao tipo da bicicleta
@@ -206,13 +202,13 @@ static double calculate_rental_price(const Tariff *tariffs, int total_tariffs,
     }
 
     if (!found) {
-        return 0.0;
+        return -1.0;
     }
 
     elapsed_seconds = difftime(end_time, start_time);
     // Arredondar horas por excesso (minimo 1 hora)
     if (elapsed_seconds > 0.0) {
-        hours = ((long)elapsed_seconds + 3599L) / 3600L;
+        hours = ((long long)elapsed_seconds + 3599L) / 3600L;
     }
 
     // Aplicar regra de preco por hora ou diaria conforme LIMIAR_DIARIO
@@ -223,11 +219,11 @@ static double calculate_rental_price(const Tariff *tariffs, int total_tariffs,
             price *= (1.0 - (double)DESCONTO_LONGA_DURACAO / 100.0);
         }
     } else {
-        long days = (hours + 23L) / 24L;
+        long long days = (hours + 23L) / 24L;
         price = daily_rate * (double)days;
     }
 
-    return price;
+    return round(price * 100.0) / 100.0;
 }
 
 int return_rental(Bike *bikes, int total_bikes,
@@ -255,13 +251,16 @@ int return_rental(Bike *bikes, int total_bikes,
     }
 
     now = time(NULL);
-    rentals[rental_index].end_time = now;
-    rentals[rental_index].price = calculate_rental_price(
+    if (!rentals[rental_index].start_time || now < rentals[rental_index].start_time) return -1;
+    double price = calculate_rental_price(
         tariffs, total_tariffs,
         rentals[rental_index].bike_type,
         rentals[rental_index].start_time,
         now
     );
+    if (price < 0 || !isfinite(price)) return -1;
+    rentals[rental_index].end_time = now;
+    rentals[rental_index].price = price;
     rentals[rental_index].status = 'T';
 
     // Repor a bicicleta correspondente como disponivel

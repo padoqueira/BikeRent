@@ -3,6 +3,7 @@
 //
 
 #include "menus.h"
+#include "session.h"
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -16,96 +17,63 @@
 
 // cabeçalho
 void show_header(void) {
-    printf("\x1b[36m");
+    if (supports_ansi()) printf("\x1b[36m");
     printf("====================================\n");
     printf("              BIKERENT              \n");
     printf("====================================\n");
-    printf("\x1b[0m");
+    if (supports_ansi()) printf("\x1b[0m");
 }
 
-void run_main_menu(void) {
-    int op = 0;
-    int total_bikes = 0;
-    int total_rentals = 0;
-    int total_tariffs = 0;
-
-    // Alocar frota, alugueres e tarifario em memoria dinamica
-    Bike *bikes = malloc(CAPACIDADE_MAX * sizeof(Bike));
-    Rental *rentals = malloc(MAX_RENTALS * sizeof(Rental));
-    Tariff *tariffs = malloc(MAX_TARIFFS * sizeof(Tariff));
-
-    if (bikes == NULL || rentals == NULL || tariffs == NULL) {
-        free(bikes);
-        free(rentals);
-        free(tariffs);
-        printf("Erro ao alocar memoria.\n");
-        return;
+int run_main_menu(void) {
+    Session *s = calloc(1,sizeof *s);
+    if (!load_session(s)) {
+        fprintf(stderr,"Erro ao abrir sessao. Verifique a instalacao ou o ficheiro bikerent.bin. Dados preservados.\n");
+        free(s);
+        return EXIT_FAILURE;
     }
-
-    total_bikes = load_bikes(BIKES_FILE, bikes, CAPACIDADE_MAX);
-    total_tariffs = load_tariffs(TARIFF_FILE, tariffs, MAX_TARIFFS);
-
-    do {
+    for (;;) {
+        int op = -1, available = 0, rented = 0;
+        for (int i = 0; i < s->nb; i++) {
+            available += s->bikes[i].status == 'D';
+            rented += s->bikes[i].status == 'A';
+        }
         show_header();
-
-        printf("\n");
-        printf("  1. Registar aluguer\n");
-        printf("  2. Registar devolucao\n");
-        printf("  3. Consultar bicicletas\n");
-        printf("  4. Listar alugueres\n");
-        printf("  5. Consultar aluguer por numero\n");
-        printf("  6. Cancelar aluguer\n");
-        printf("  0. Sair\n");
-
+        printf("Disponiveis: %d | Alugadas: %d | Manutencao: %d\n",
+               available,rented,s->nb-available-rented);
+        puts("\n  1. Registar aluguer          7. Manutencao");
+        puts("  2. Registar devolucao        8. Alugueres por dia");
+        puts("  3. Consultar bicicletas      9. Faturacao entre datas");
+        puts("  4. Listar alugueres         10. Tipo mais alugado");
+        puts("  5. Consultar por numero     11. Duracao media");
+        puts("  6. Cancelar aluguer         12. Guardar sessao");
+        puts("  0. Guardar e sair");
         printf("\nEscolha uma opcao: ");
         if (!read_int(&op)) {
-            if (feof(stdin)) {
-                break;
-            }
-            clear_screen();
-            printf("Opcao invalida.\n\n");
-            op = -1;
-            continue;
+            if (feof(stdin) || ferror(stdin)) op = 0;
+            else { puts("Opcao invalida."); continue; }
         }
-
+        clear_screen();
         switch (op) {
-        case 1:
-            clear_screen();
-            show_menu1(bikes, total_bikes, rentals, &total_rentals, MAX_RENTALS);
-            break;
-        case 2:
-            clear_screen();
-            show_menu2(bikes, total_bikes, rentals, total_rentals, tariffs, total_tariffs);
-            break;
-        case 3:
-            clear_screen();
-            show_menu3(bikes, total_bikes);
-            break;
-        case 4:
-            clear_screen();
-            show_menu4(rentals, total_rentals);
-            break;
-        case 5:
-            clear_screen();
-            show_menu5(rentals, total_rentals);
-            break;
-        case 6:
-            clear_screen();
-            show_menu6(bikes, total_bikes, rentals, total_rentals);
-            break;
-        case 0:
-            printf("sair\n");
-            break;
-        default:
-            clear_screen();
-            printf("Opcao invalida.\n\n");
-            break;
+            case 1: show_menu1(s->bikes,s->nb,s->rentals,&s->nr,MAX_RENTALS); break;
+            case 2: show_menu2(s->bikes,s->nb,s->rentals,s->nr,s->tariffs,MAX_TARIFFS); break;
+            case 3: show_menu3(s->bikes,s->nb); break;
+            case 4: show_menu4(s->rentals,s->nr); break;
+            case 5: show_menu5(s->rentals,s->nr); break;
+            case 6: show_menu6(s->bikes,s->nb,s->rentals,s->nr); break;
+            case 7: maintenance(s); break;
+            case 8: case 9: case 10: case 11: report_menu(s,op); break;
+            case 0: case 12:
+                if (!save_session(s)) {
+                    fprintf(stderr,"Falha ao guardar. Verifique o espaco e as permissoes.\n");
+                    if (feof(stdin) || ferror(stdin)) { free(s); return EXIT_FAILURE; }
+                    break;
+                }
+                puts("Sessao guardada.");
+                if (!op) { free(s); return EXIT_SUCCESS; }
+                break;
+            default: puts("Opcao invalida.");
         }
-    } while (op != 0);
-
-    free(bikes);
-    free(rentals);
-    free(tariffs);
+    }
 }
 
 void show_menu1(Bike *bikes, int total_bikes,
@@ -220,6 +188,13 @@ void show_menu2(Bike *bikes, int total_bikes,
         return;
     }
 
+    // Para alugueres importados, pedir o inicio antes de calcular o preco.
+    const Rental *found = find_rental_by_id(rentals,total_rentals,rental_id);
+    if (found && found->status == 'A' && !found->start_time) {
+        time_t start = ask_start();
+        if (!start) { puts("Inicio invalido. Aluguer mantido em curso."); return; }
+        rentals[found-rentals].start_time = start;
+    }
     result = return_rental(bikes, total_bikes, rentals, total_rentals,
                            tariffs, total_tariffs, rental_id, &closed);
 
@@ -240,6 +215,8 @@ void show_menu2(Bike *bikes, int total_bikes,
         printf("Data/hora fim:     %s\n", end_buf);
         printf("Valor a pagar:     %.2f EUR\n", closed.price);
         printf("--------------------------\n");
+    } else if (result < 0) {
+        puts("Data ou tarifa invalida. Aluguer mantido em curso.");
     } else {
         printf("\nAluguer #%d nao encontrado ou ja devolvido.\n", rental_id);
     }
@@ -248,6 +225,13 @@ void show_menu2(Bike *bikes, int total_bikes,
     fflush(stdout);
     wait_for_enter();
     clear_screen();
+}
+
+static void print_bikes(FILE *out, const Bike *bikes, int start, int end) {
+    fprintf(out,"  ID | Tipo       | Estado | Motivo\n");
+    for (int i = start; i < end; i++)
+        fprintf(out,"%4d | %-10s | %-6c | %s\n",bikes[i].id,bikes[i].type,
+                bikes[i].status,reason_name(&bikes[i]));
 }
 
 static void show_bikes_paginated(const Bike *bikes, int totalbikes) {
@@ -262,7 +246,7 @@ static void show_bikes_paginated(const Bike *bikes, int totalbikes) {
         const int bikesperpage = terminalHeight - RESERVED_LINES;
 
         if (bikesperpage <= 0) {
-            printf("Terminal is too short\n");
+            printf("Terminal demasiado pequeno\n");
             printf("\nPressione Enter para voltar...");
             fflush(stdout);
             wait_for_enter();
@@ -282,15 +266,10 @@ static void show_bikes_paginated(const Bike *bikes, int totalbikes) {
             endIndex = totalbikes;
         }
 
-        for (int i = startIndex; i < endIndex; i++) {
-            printf("%d | %s | %c\n",
-                   bikes[i].id,
-                   bikes[i].type,
-                   bikes[i].status);
-        }
+        print_bikes(stdout,bikes,startIndex,endIndex);
 
         printf("\nPagina %d de %d\n", currentpages, totalpages);
-        printf("\n [A] Anterior | [D] Seguinte | [Q] Voltar\n");
+        printf("\n [A] Anterior | [D] Seguinte | [E] Exportar frota | [Q] Voltar\n");
         printf("Escolha uma opcao: ");
 
         if (!read_char(&command)) {
@@ -300,7 +279,15 @@ static void show_bikes_paginated(const Bike *bikes, int totalbikes) {
             continue;
         }
 
-        if ((command == 'd' || command == 'D') && currentpages < totalpages) {
+        if (command == 'E') {
+            FILE *f = ask_export();
+            if (f) {
+                print_bikes(f,bikes,0,totalbikes);
+                finish_export(f);
+            }
+            puts("Enter para continuar.");
+            wait_for_enter();
+        } else if ((command == 'd'  || command == 'D') && currentpages < totalpages) {
             currentpages++;
         } else if ((command == 'a' || command == 'A') && currentpages > 1) {
             currentpages--;
@@ -312,7 +299,7 @@ void show_menu3(const Bike *bikes, int total_bikes) {
     if (bikes != NULL && total_bikes > 0) {
         show_bikes_paginated(bikes, total_bikes);
     } else {
-        printf("Error reading bike data.\n");
+        printf("Erro ao ler a frota.\n");
         printf("\nPressione Enter para voltar...");
         fflush(stdout);
         wait_for_enter();
