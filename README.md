@@ -1,55 +1,93 @@
-# BikeRent · referência para estudo
+# BikeRent
 
-Esta versão foi gerada com apoio de IA para explorar e testar os 17 requisitos. O enunciado reserva a IA ao apoio à aprendizagem. Usa a versão para comparar comportamentos e compreender as decisões antes de escreveres e defenderes a tua implementação.
 
-## Compilar e executar nos três sistemas
 
-Extrai a pasta BikeRent e abre o terminal nessa pasta. Windows, Linux e macOS usam os mesmos ficheiros C e o mesmo projeto CMake. Executa este comando sempre que quiseres abrir a aplicação.
+## Getting started
 
-```sh
-cmake -P executar.cmake
+To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+
+Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+
+## Add your files
+
+* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
+* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+
+```
+cd existing_repo
+git remote add origin https://gitlab.com/SrPadoUwU/bikerent.git
+git branch -M main
+git push -uf origin main
 ```
 
-É necessário CMake 3.21 ou superior no PATH e um ambiente de compilação C11 instalado.
+## Integrate with your tools
 
-| Sistema | Ferramentas de compilação |
-| --- | --- |
-| Windows | Visual Studio 2022 ou Build Tools com a carga de trabalho Desenvolvimento para desktop com C++ e o Windows SDK |
-| Linux | GCC e Make, disponíveis em build-essential no Ubuntu e Debian |
-| macOS | Command Line Tools do Xcode, com Clang e Make |
+* [Set up project integrations](https://gitlab.com/SrPadoUwU/bikerent/-/settings/integrations)
 
-O comando escolhe o sistema, configura a compilação em `build/`, recompila os ficheiros alterados e abre o menu. A opção 12 grava e a opção 0 guarda e sai. A sessão e as exportações ficam na pasta do projeto. Evita transferir a sessão binária entre plataformas. Ao usar um IDE, abre a pasta que contém `CMakeLists.txt`, escolhe o alvo BikeRent e define essa pasta como diretório de trabalho.
+## Collaborate with your team
 
-## Testes
+* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
+* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
+* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
+* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
+* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
 
-Para incluir os testes de integração, instala Python 3 antes de configurar. Os testes das funções em C funcionam sem Python. Na raiz do projeto executa os mesmos comandos em qualquer dos três sistemas.
+## Test and Deploy
 
-```sh
-cmake -S . -B build/testes -DCMAKE_BUILD_TYPE=Release
-cmake --build build/testes --config Release
-ctest --test-dir build/testes -C Release --output-on-failure
-```
+Use the built-in continuous integration in GitLab.
 
-## Primeiro arranque
+* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
+* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
+* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
+* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
+* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
 
-Os números 36713, 35962, 35943 e 36712 dão média 36332,5, arredondada para 36333. O resto da divisão por 100 é 33. A frota tem capacidade para 60 bicicletas. A diária começa nas 6 horas arredondadas. O desconto horário é de 10% a partir das 4 horas e antes da diária. Mantém-se o mínimo de uma hora do programa original.
+***
 
-O ficheiro fornecido excede a capacidade. A instalação avisa e usa as primeiras 60 bicicletas válidas, sem alterar o original. Começa com 30 disponíveis, 19 alugadas e 11 em manutenção. Os alugueres 1 a 19 correspondem às bicicletas já alugadas, por ordem de leitura. O primeiro novo aluguer recebe o número 20. A hora de início em falta aparece como um traço. Na devolução, introduz a hora real de levantamento. As manutenções importadas aparecem sem motivo até serem revertidas.
+# Editing this README
 
-A sessão fica em `bikerent.bin`, incluindo o tarifário e até 1000 alugueres. O formato depende do compilador e da plataforma. Usa apenas uma instância de cada vez. Um ficheiro danificado impede o arranque para evitar perda de dados. Guarda uma cópia antes de restaurar um ficheiro válido. Para repetir a instalação, muda o nome do binário com a aplicação fechada.
+When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
 
-## Percurso de teste
+## Suggestions for a good README
 
-1. Escolhe 1 e BTT. Confere o número no talão e a mudança dos contadores. Guarda com 12, sai com 0 e volta a abrir.
-2. Consulta o número com 5. Tenta colocar a bicicleta em manutenção com 7 enquanto está alugada. Devolve com 2 e repete a manutenção com motivo R. Volta a usar 7 para repor a disponibilidade.
-3. Na opção 3, usa A e D para navegar. E exporta a frota inteira. Na opção 4, A mostra os ativos, T os terminados, C os cancelados e L todos. E exporta o filtro atual. Q volta ao menu.
-4. Usa as opções 8 a 11 para consultar e exportar relatórios. Introduz datas locais em DD/MM/AAAA. A opção 8 inclui cancelados identificados pelo estado. A faturação usa o dia de devolução e os valores arredondados ao cêntimo. A popularidade usa o início, exclui cancelados e apresenta todos os empates. Ambos os limites são inclusivos. As médias usam minutos reais dos alugueres terminados. Um início desconhecido fica fora dos filtros de início.
-5. Os ficheiros TXT ficam em `output/`. Escolher o mesmo nome substitui a listagem anterior.
+Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
 
-## Organização do código
+## Name
+Choose a self-explaining name for your project.
 
-- `config.h` contém os parâmetros. `bike.c` valida a frota e identifica os tipos.
-- `rental.c` trata do tarifário, ciclo de aluguer, preço e listagens.
-- `session.c` verifica a integridade e as relações entre registos e grava por substituição de um ficheiro temporário.
-- `reports.c` trata da manutenção, datas e estatísticas. `menus.c`, `input.c` e `terminal.c` gerem a interação.
-- `tests/` contém testes de funções e percursos completos pelo terminal.
+## Description
+Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+
+## Badges
+On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+
+## Visuals
+Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+
+## Installation
+Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+
+## Usage
+Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+
+## Support
+Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+
+## Roadmap
+If you have ideas for releases in the future, it is a good idea to list them in the README.
+
+## Contributing
+State if you are open to contributions and what your requirements are for accepting them.
+
+For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+
+You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+
+## Authors and acknowledgment
+Show your appreciation to those who have contributed to the project.
+
+## License
+For open source projects, say how it is licensed.
+
+## Project status
+If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
